@@ -13,11 +13,13 @@
     :root {
       --fundo: #f6f5f2; --cartao: #fff; --texto: #1d1d1b; --suave: #6b6a66;
       --borda: #e2e0da; --destaque: #c2410c; --ok: #15803d;
+      --marca: #f97316; --marca-baixo: #2563eb;
     }
     @media (prefers-color-scheme: dark) {
       :root {
         --fundo: #161615; --cartao: #1f1f1d; --texto: #ecebe7; --suave: #9c9a94;
         --borda: #33322f; --destaque: #fb923c; --ok: #4ade80;
+        --marca: #fb923c; --marca-baixo: #60a5fa;
       }
     }
     * { box-sizing: border-box; }
@@ -81,7 +83,50 @@
       background: var(--fundo); border-radius: 10px; padding: 14px; margin: 0;
       overflow-x: auto; white-space: pre;
     }
-    #cifra-texto .ac { color: var(--destaque); font-weight: 700; }
+    #cifra-texto .ac, #pl-texto .ac { color: var(--destaque); font-weight: 700; cursor: pointer; border-radius: 4px; }
+    #cifra-texto .ac:hover, #pl-texto .ac:hover { background: color-mix(in srgb, var(--destaque) 15%, transparent); }
+    .opcoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+    .opcoes button { width: auto; margin: 0; padding: 8px 12px; font-size: .9rem; }
+    .chave { display: flex; align-items: center; gap: 6px; margin: 0 6px 0 0; color: var(--texto); font-size: .95rem; cursor: pointer; }
+    .chave input { width: auto; accent-color: var(--destaque); }
+    .dica { font-size: .9rem; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--fundo); }
+    .dica button { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: .85rem; }
+    h3 { font-size: 1rem; margin: 18px 0 8px; }
+    #diagramas { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .diagrama { border: 1px solid var(--borda); border-radius: 10px; padding: 8px; cursor: pointer; background: var(--cartao); }
+    .diagrama strong { display: block; margin-bottom: 4px; }
+    .diagrama small { display: block; color: var(--suave); font-size: .75rem; margin-top: 4px; }
+    svg.teclado { width: 100%; height: auto; display: block; }
+    svg.teclado .branca { fill: #fff; stroke: #9a9890; stroke-width: .5; }
+    svg.teclado .preta { fill: #222; }
+    svg.teclado .marca { fill: var(--marca); }
+    svg.teclado .baixo { fill: var(--marca-baixo); }
+    #painel-acorde {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--cartao);
+      border-top: 1px solid var(--borda); box-shadow: 0 -8px 24px rgba(0,0,0,.18);
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto;
+      border-radius: 16px 16px 0 0;
+    }
+    #painel-acorde .cab { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    #painel-acorde .cab strong { font-size: 1.4rem; flex: 1; }
+    #painel-acorde .cab button { width: auto; margin: 0; padding: 8px 12px; }
+    #pa-notas { margin: 8px 0 0; font-size: .95rem; }
+    .legenda { display: inline-block; width: .8em; height: .8em; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+    #editor .ed-bloco { border-top: 1px solid var(--borda); padding: 8px 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+    #editor .ed-bloco:first-child { border-top: 0; }
+    #editor input { font: 13px/1.4 ui-monospace, Menlo, Consolas, "Liberation Mono", monospace; padding: 6px 8px; }
+    #editor .ed-ac, #editor .ed-inst { color: var(--destaque); font-weight: 700; }
+    #editor .ed-acoes { grid-row: span 2; display: flex; flex-direction: column; gap: 4px; }
+    #editor .ed-acoes button { width: auto; margin: 0; padding: 4px 8px; background: none; color: var(--suave); border: 1px solid var(--borda); }
+    #editor .ed-rotulo { font-size: .8rem; color: var(--suave); }
+    #palco { position: fixed; inset: 0; z-index: 20; background: var(--fundo); display: flex; flex-direction: column; }
+    #palco .barra { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--borda); background: var(--cartao); align-items: center; flex-wrap: wrap; }
+    #palco .barra button { width: auto; margin: 0; padding: 8px 12px; }
+    #palco .barra .esp { flex: 1; }
+    #pl-vel { min-width: 3.2em; text-align: center; font-weight: 600; }
+    #pl-rolagem { flex: 1; overflow-y: auto; padding: 16px 16px 60vh; -webkit-overflow-scrolling: touch; }
+    #pl-texto { margin: 0; font-family: ui-monospace, Menlo, Consolas, "Liberation Mono", monospace; line-height: 1.45; white-space: pre; overflow-x: auto; }
+    #pl-texto .rot { color: var(--suave); }
     #cifra-texto .rot { color: var(--suave); }
     #status-gerar:not(:empty) { margin-top: 10px; }
     #dica-aba { margin-top: 10px; font-size: .85rem; }
@@ -94,6 +139,9 @@
       main > *:not(#folha), .nao-imprimir { display: none !important; }
       #folha { border: 0; padding: 0; }
       #cifra-texto { padding: 0; font-size: 10.5pt; overflow: visible; }
+      #diagramas { grid-template-columns: repeat(4, 1fr); }
+      .diagrama { break-inside: avoid; }
+      #painel-acorde, #palco { display: none !important; }
     }
   </style>
 </head>
@@ -158,8 +206,23 @@
       <span id="tom-atual"></span>
       <button type="button" class="secundario" id="tom-mais">+ ½ tom</button>
     </div>
+    <div class="opcoes nao-imprimir">
+      <label class="chave"><input type="checkbox" id="simples"> Acordes simples</label>
+      <button type="button" class="secundario" id="editar">✎ Editar</button>
+      <button type="button" class="secundario" id="tocar">▶ Modo tocar</button>
+    </div>
+    <p class="dica nao-imprimir" id="tom-facil" hidden></p>
+    <p class="dica nao-imprimir" id="aviso-transpose" hidden></p>
     <pre id="cifra-texto"></pre>
-    <p class="em-breve nao-imprimir">Rascunho automático: confira os acordes de ouvido.</p>
+    <div id="editor" class="nao-imprimir" hidden></div>
+    <div id="editor-botoes" class="linha nao-imprimir" hidden>
+      <button type="button" id="salvar-edicao">✓ Salvar</button>
+      <button type="button" class="secundario" id="cancelar-edicao">Cancelar</button>
+    </div>
+    <p class="em-breve nao-imprimir" id="nota-rascunho">Rascunho automático: confira os acordes de ouvido. Toque num acorde para ver como tocar no teclado.</p>
+    <h3>🎹 Acordes da música</h3>
+    <p class="em-breve" style="font-size:.85rem;margin:-4px 0 8px"><span class="legenda" style="background:var(--marca)"></span>mão direita <span class="legenda" style="background:var(--marca-baixo);margin-left:10px"></span>mão esquerda (baixo)</p>
+    <div id="diagramas"></div>
     <button type="button" id="pdf" class="nao-imprimir">📄 Baixar PDF</button>
   </section>
 
@@ -171,15 +234,40 @@
 
 </main>
 
+<div id="painel-acorde" role="dialog" aria-label="Como tocar o acorde" hidden>
+  <div class="cab">
+    <strong id="pa-nome"></strong>
+    <button type="button" class="secundario" id="pa-ouvir">🔊 Ouvir</button>
+    <button type="button" class="secundario" id="pa-fechar" aria-label="Fechar">✕</button>
+  </div>
+  <div id="pa-teclado"></div>
+  <p id="pa-notas"></p>
+</div>
+
+<div id="palco" hidden>
+  <div class="barra">
+    <button type="button" class="secundario" id="pl-sair" aria-label="Sair">✕</button>
+    <button type="button" class="secundario" id="pl-menor" aria-label="Letra menor">A−</button>
+    <button type="button" class="secundario" id="pl-maior" aria-label="Letra maior">A+</button>
+    <span class="esp"></span>
+    <button type="button" class="secundario" id="pl-lento" aria-label="Mais devagar">−</button>
+    <span id="pl-vel"></span>
+    <button type="button" class="secundario" id="pl-rapido" aria-label="Mais rápido">+</button>
+    <button type="button" id="pl-play">▶</button>
+  </div>
+  <div id="pl-rolagem"><pre id="pl-texto"></pre></div>
+</div>
+
 <script type="module">
   import { codificarWav, paraBase64, escolherTrecho, normalizarVolume } from './lib/wav.js';
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
-    bemolParaTom, linhasInstrumentais, letraConfiavel,
+    bemolParaTom, linhasInstrumentais, letraConfiavel, mapearAcordes, acordesEmOrdem,
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
   import { estimarDeslocamento, deslocarLinhas } from './lib/lrc.js';
   import { acharLinkYoutube } from './lib/texto.js';
+  import { posicoesTeclado, simplificarAcorde, tomMaisFacil, nomeNota, ehPreta } from './lib/teclado.js';
 
   const $ = (id) => document.getElementById(id);
 
@@ -553,23 +641,303 @@
     return ajustadas.length >= 3 ? { linhas: ajustadas, deslocamento: r.deslocamento } : null;
   }
 
+  let simples = false;   // mostrar acordes simplificados
+  let posicoes = [];     // posição no teclado de cada acorde da cifra (na ordem em que aparecem)
+
+  const bemolAtual = () => bemolParaTom(folha.nota, folha.escala, semitons);
+  const sinal = (n) => (n > 0 ? `+${n}` : `${n}`);
+
+  // A cifra como aparece na tela: no tom escolhido e, se pedido, com acordes simples
+  function blocosVisiveis() {
+    let b = transporBlocos(folha.blocos, semitons, bemolAtual());
+    if (simples) b = mapearAcordes(b, simplificarAcorde);
+    return b;
+  }
+
+  // HTML da cifra; cada acorde vira um botão (data-i = posição na ordem)
+  function htmlCifra(blocos) {
+    let k = 0;
+    const ac = (a) => `<span class="ac" data-i="${k++}" role="button" tabindex="0">${esc(a)}</span>`;
+    return blocos.map((b) => {
+      if (b.tipo === 'instrumental') {
+        const linhas = [];
+        for (let i = 0; i < b.acordes.length; i += 8) linhas.push(b.acordes.slice(i, i + 8).map(ac).join('  '));
+        return '\n' + linhas.map((l, i) =>
+          (!b.rotulo ? '' : i ? ' '.repeat(b.rotulo.length + 3) : `<span class="rot">[${esc(b.rotulo)}]</span> `) + l).join('\n') + '\n';
+      }
+      const linhaAc = b.acordes.trim() ? b.acordes.replace(/\S+/g, (m) => ac(m)) + '\n' : '';
+      return linhaAc + esc(b.letra);
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  // Desenho do teclado (3 oitavas, do Dó uma oitava abaixo do central até o Si de cima)
+  function tecladoSVG(direita = [], esquerda = null) {
+    const INI = 48, FIM = 83;
+    const brancas = [], pretas = [];
+    let x = 0;
+    for (let n = INI; n <= FIM; n++) {
+      const cls = direita.includes(n) ? ' marca' : n === esquerda ? ' baixo' : '';
+      if (ehPreta(n)) pretas.push(`<rect class="preta${cls}" x="${x - 3.2}" y="0" width="6.4" height="38" rx="1"/>`);
+      else { brancas.push(`<rect class="branca${cls}" x="${x}" y="0" width="10" height="60" rx="1.5"/>`); x += 10; }
+    }
+    // pontinho no Dó central, para se localizar
+    const xDo = 7 * 10 + 5;
+    return `<svg class="teclado" viewBox="-0.5 -0.5 ${x + 1} 61" aria-hidden="true">${brancas.join('')}${pretas.join('')}<circle cx="${xDo}" cy="55" r="1.6" fill="#9a9890"/></svg>`;
+  }
+
+  const nomes = (ns) => ns.map((n) => nomeNota(n, bemolAtual())).join(' · ');
+  const nomeBaixo = (p) => (p.esquerda != null ? nomeNota(p.esquerda, bemolAtual()) : '—');
+  const textoNotas = (p) =>
+    `<span class="legenda" style="background:var(--marca-baixo)"></span>Esquerda: <b>${nomeBaixo(p)}</b> &nbsp; ` +
+    `<span class="legenda" style="background:var(--marca)"></span>Direita: <b>${nomes(p.direita)}</b>`;
+
   function mostrarFolha() {
-    const bemol = bemolParaTom(folha.nota, folha.escala, semitons);
-    const blocos = transporBlocos(folha.blocos, semitons, bemol);
+    const bemol = bemolAtual();
+    const blocos = blocosVisiveis();
     $('folha-titulo').textContent = folha.titulo;
     const tomAgora = transporAcorde(folha.tom.cifra, semitons, bemol);
     $('folha-info').textContent = semitons
       ? `Tom: ${tomAgora} (original: ${folha.tom.cifra}, ${folha.tom.extenso}) · ${folha.bpm} BPM`
       : `Tom: ${folha.tom.cifra} (${folha.tom.extenso}) · ${folha.bpm} BPM`;
     $('tom-atual').textContent = `Tom: ${tomAgora}`;
-    $('cifra-texto').innerHTML = blocos.map((b) => b.tipo === 'instrumental'
-      ? '\n' + linhasInstrumentais(b.acordes).map((l, i) =>
-          (!b.rotulo ? '' : i ? ' '.repeat(b.rotulo.length + 3) : `<span class="rot">[${b.rotulo}]</span> `) +
-          `<span class="ac">${esc(l)}</span>`).join('\n') + '\n'
-      : (b.acordes.trim() ? `<span class="ac">${esc(b.acordes)}</span>\n` : '') + esc(b.letra)
-    ).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    $('cifra-texto').innerHTML = htmlCifra(blocos);
+    $('nota-rascunho').textContent = folha.editada
+      ? '✓ Cifra corrigida por você. Toque num acorde para ver como tocar no teclado.'
+      : 'Rascunho automático: confira os acordes de ouvido. Toque num acorde para ver como tocar no teclado.';
+
+    // Teclado: posições que mexem pouco a mão, seguindo a ordem da música
+    const ordem = acordesEmOrdem(blocos);
+    posicoes = posicoesTeclado(ordem);
+    const vistos = new Map();
+    ordem.forEach((a, i) => { if (!vistos.has(a)) vistos.set(a, i); });
+    $('diagramas').innerHTML = [...vistos].map(([a, i]) =>
+      `<div class="diagrama" data-i="${i}" role="button" tabindex="0"><strong>${esc(a)}</strong>${tecladoSVG(posicoes[i].direita, posicoes[i].esquerda)}<small>${nomes(posicoes[i].direita)} · baixo ${nomeBaixo(posicoes[i])}</small></div>`
+    ).join('');
+
+    // Tom mais fácil no teclado (menos teclas pretas)
+    const base = simples ? mapearAcordes(folha.blocos, simplificarAcorde) : folha.blocos;
+    const sug = tomMaisFacil(acordesEmOrdem(base));
+    if (sug && semitons !== sug.semitons) {
+      const nomeFacil = transporAcorde(folha.tom.cifra, sug.semitons, bemolParaTom(folha.nota, folha.escala, sug.semitons));
+      $('tom-facil').innerHTML = `💡 No teclado fica mais fácil em <b>${esc(nomeFacil)}</b> (${sug.pretas === 0 ? 'só teclas brancas' : `${sug.pretas} teclas pretas em vez de ${sug.atual}`}).<br><button type="button" id="usar-tom-facil">Usar tom fácil</button>`;
+      $('tom-facil').hidden = false;
+    } else {
+      $('tom-facil').hidden = true;
+    }
+    // Transpose do teclado para soar no tom original
+    if (semitons) {
+      $('aviso-transpose').innerHTML = `🎹 Para soar no tom original, ligue o <b>Transpose</b> do teclado em <b>${sinal(-semitons)}</b>.`;
+      $('aviso-transpose').hidden = false;
+    } else {
+      $('aviso-transpose').hidden = true;
+    }
     $('folha').hidden = false;
   }
+
+  // ---------- Desenho do acorde + som ----------
+
+  let acordeAberto = null;
+  function abrirAcorde(i) {
+    const p = posicoes[i];
+    if (!p) return;
+    acordeAberto = p;
+    $('pa-nome').textContent = p.acorde;
+    $('pa-teclado').innerHTML = tecladoSVG(p.direita, p.esquerda);
+    $('pa-notas').innerHTML = textoNotas(p);
+    $('painel-acorde').hidden = false;
+    tocarAcorde(p);
+  }
+
+  let ctxSom = null;
+  function tocarAcorde(p) {
+    try {
+      ctxSom = ctxSom || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = ctxSom.currentTime + 0.02;
+      const saida = ctxSom.createGain();
+      saida.gain.value = 0.18;
+      saida.connect(ctxSom.destination);
+      const notas = [...(p.esquerda != null ? [p.esquerda] : []), ...p.direita];
+      notas.forEach((m, k) => {
+        const f = 440 * Math.pow(2, (m - 69) / 12);
+        const t = t0 + k * 0.025; // leve "arpejo", como dedos que não caem juntos
+        const env = ctxSom.createGain();
+        env.gain.setValueAtTime(0, t);
+        env.gain.linearRampToValueAtTime(1, t + 0.01);
+        env.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+        env.connect(saida);
+        for (const [mult, vol, tipo] of [[1, 0.7, 'triangle'], [2, 0.2, 'sine'], [3, 0.08, 'sine']]) {
+          const o = ctxSom.createOscillator();
+          const g = ctxSom.createGain();
+          o.type = tipo; o.frequency.value = f * mult; g.gain.value = vol;
+          o.connect(g); g.connect(env);
+          o.start(t); o.stop(t + 2.3);
+        }
+      });
+    } catch {}
+  }
+
+  const cliqueAcorde = (e) => {
+    const el = e.target.closest('[data-i]');
+    if (el) { e.stopPropagation(); abrirAcorde(Number(el.dataset.i)); }
+  };
+  $('cifra-texto').addEventListener('click', cliqueAcorde);
+  $('diagramas').addEventListener('click', cliqueAcorde);
+  $('pa-ouvir').addEventListener('click', () => acordeAberto && tocarAcorde(acordeAberto));
+  $('pa-fechar').addEventListener('click', () => { $('painel-acorde').hidden = true; });
+
+  $('simples').addEventListener('change', (e) => { simples = e.target.checked; mostrarFolha(); });
+  $('tom-facil').addEventListener('click', (e) => {
+    if (e.target.id !== 'usar-tom-facil') return;
+    const base = simples ? mapearAcordes(folha.blocos, simplificarAcorde) : folha.blocos;
+    const sug = tomMaisFacil(acordesEmOrdem(base));
+    if (sug) { semitons = sug.semitons; mostrarFolha(); }
+  });
+
+  // ---------- Editar a cifra ----------
+
+  function linhaEditor(b) {
+    const acoes = `<div class="ed-acoes"><button type="button" data-ed="mais" title="Nova linha abaixo">＋</button><button type="button" data-ed="apagar" title="Apagar linha">🗑</button></div>`;
+    if (b.tipo === 'instrumental') {
+      return `<div class="ed-bloco" data-tipo="instrumental"><input class="ed-inst" value="${esc(b.acordes.join('  '))}" placeholder="Acordes (ex.: Am  F  C  G)" aria-label="Acordes do trecho instrumental">${acoes}
+        <input class="ed-rot" value="${esc(b.rotulo || '')}" placeholder="Nome do trecho (Intro, Solo…)" aria-label="Nome do trecho"></div>`;
+    }
+    return `<div class="ed-bloco" data-tipo="verso"><input class="ed-ac" value="${esc(b.acordes)}" placeholder="Acordes" aria-label="Acordes">${acoes}
+      <input class="ed-letra" value="${esc(b.letra)}" placeholder="Letra" aria-label="Letra"></div>`;
+  }
+
+  function editarCifra(sim) {
+    $('cifra-texto').hidden = sim;
+    $('editor').hidden = !sim;
+    $('editor-botoes').hidden = !sim;
+    $('editar').disabled = $('tocar').disabled = $('simples').disabled = sim;
+    $('tom-menos').disabled = $('tom-mais').disabled = sim;
+  }
+
+  $('editar').addEventListener('click', () => {
+    // Edita no tom que está na tela, com os acordes completos
+    simples = false;
+    $('simples').checked = false;
+    const blocos = transporBlocos(folha.blocos, semitons, bemolAtual());
+    $('editor').innerHTML = blocos.map(linhaEditor).join('');
+    editarCifra(true);
+  });
+
+  $('editor').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ed]');
+    if (!b) return;
+    const bloco = b.closest('.ed-bloco');
+    if (b.dataset.ed === 'apagar') bloco.remove();
+    else {
+      bloco.insertAdjacentHTML('afterend', linhaEditor({ tipo: 'verso', acordes: '', letra: '' }));
+      bloco.nextElementSibling.querySelector('input').focus();
+    }
+  });
+
+  $('cancelar-edicao').addEventListener('click', () => { editarCifra(false); mostrarFolha(); });
+
+  $('salvar-edicao').addEventListener('click', () => {
+    const blocos = [...$('editor').querySelectorAll('.ed-bloco')].map((el) => (el.dataset.tipo === 'instrumental'
+      ? { tipo: 'instrumental', rotulo: el.querySelector('.ed-rot').value.trim(), acordes: el.querySelector('.ed-inst').value.trim().split(/\s+/).filter(Boolean) }
+      : { tipo: 'verso', acordes: el.querySelector('.ed-ac').value.replace(/\s+$/, ''), letra: el.querySelector('.ed-letra').value.replace(/\s+$/, '') }
+    )).filter((b) => (b.tipo === 'instrumental' ? b.acordes.length : b.acordes.trim() || b.letra.trim()));
+    // Guarda no tom original (a edição foi feita no tom da tela)
+    folha.blocos = transporBlocos(blocos, -semitons, bemolParaTom(folha.nota, folha.escala));
+    folha.editada = true;
+    atualizarNoHistorico(folha.id, { titulo: folha.titulo, folha });
+    editarCifra(false);
+    mostrarFolha();
+  });
+
+  // ---------- Modo tocar: tela cheia com rolagem automática ----------
+
+  const palco = { tocando: false, fonte: 22, velocidade: 1, base: 20, ultimo: 0, travaTela: null, sobra: 0 };
+  const PREFS = 'achar-cifra:palco';
+  try { Object.assign(palco, JSON.parse(localStorage.getItem(PREFS)) || {}); palco.tocando = false; } catch {}
+  const guardarPrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify({ fonte: palco.fonte, velocidade: palco.velocidade })); } catch {} };
+
+  function atualizarPalco() {
+    // Usa o tamanho escolhido, mas diminui o necessário para a linha mais comprida caber na tela
+    const pre = $('pl-texto');
+    let tam = palco.fonte;
+    pre.style.fontSize = tam + 'px';
+    while (tam > 12 && pre.scrollWidth > pre.clientWidth + 1) pre.style.fontSize = --tam + 'px';
+    $('pl-vel').textContent = palco.velocidade.toFixed(1) + '×';
+    $('pl-play').textContent = palco.tocando ? '⏸' : '▶';
+  }
+
+  function calcularBase() {
+    // Velocidade base: rolar a cifra inteira no tempo da música (se souber a duração)
+    const r = $('pl-rolagem');
+    const total = r.scrollHeight - r.clientHeight * 0.4;
+    palco.base = folha.duracao ? Math.max(5, total / folha.duracao) : 18;
+  }
+
+  function passo(t) {
+    if (!palco.tocando) return;
+    const dt = palco.ultimo ? (t - palco.ultimo) / 1000 : 0;
+    palco.ultimo = t;
+    const r = $('pl-rolagem');
+    palco.sobra += palco.base * palco.velocidade * dt;
+    const px = Math.floor(palco.sobra);
+    if (px) { r.scrollTop += px; palco.sobra -= px; }
+    if (r.scrollTop + r.clientHeight >= r.scrollHeight - 2) return pausarPalco();
+    requestAnimationFrame(passo);
+  }
+
+  async function tocarPalco() {
+    palco.tocando = true;
+    palco.ultimo = 0;
+    atualizarPalco();
+    requestAnimationFrame(passo);
+    try { palco.travaTela = await navigator.wakeLock?.request('screen'); } catch {}
+  }
+
+  function pausarPalco() {
+    palco.tocando = false;
+    atualizarPalco();
+  }
+
+  $('tocar').addEventListener('click', () => {
+    $('pl-texto').innerHTML = htmlCifra(blocosVisiveis());
+    $('palco').hidden = false;
+    $('pl-rolagem').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    atualizarPalco();
+    calcularBase();
+    // Tela sempre acesa enquanto estiver no modo tocar
+    navigator.wakeLock?.request('screen').then((w) => { palco.travaTela = w; }).catch(() => {});
+  });
+
+  function sairPalco() {
+    pausarPalco();
+    $('palco').hidden = true;
+    document.body.style.overflow = '';
+    try { palco.travaTela && palco.travaTela.release(); } catch {}
+    palco.travaTela = null;
+  }
+
+  $('pl-sair').addEventListener('click', sairPalco);
+  $('pl-play').addEventListener('click', () => (palco.tocando ? pausarPalco() : tocarPalco()));
+  $('pl-maior').addEventListener('click', () => { palco.fonte = Math.min(40, palco.fonte + 2); atualizarPalco(); calcularBase(); guardarPrefs(); });
+  $('pl-menor').addEventListener('click', () => { palco.fonte = Math.max(14, palco.fonte - 2); atualizarPalco(); calcularBase(); guardarPrefs(); });
+  $('pl-rapido').addEventListener('click', () => { palco.velocidade = Math.min(3, Math.round((palco.velocidade + 0.1) * 10) / 10); atualizarPalco(); guardarPrefs(); });
+  $('pl-lento').addEventListener('click', () => { palco.velocidade = Math.max(0.3, Math.round((palco.velocidade - 0.1) * 10) / 10); atualizarPalco(); guardarPrefs(); });
+  // Tocar num acorde mostra o desenho; tocar em outro lugar pausa/continua
+  $('pl-rolagem').addEventListener('click', (e) => {
+    if (e.target.closest('[data-i]')) return cliqueAcorde(e);
+    palco.tocando ? pausarPalco() : tocarPalco();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('palco').hidden) return;
+    if (e.key === 'Escape') sairPalco();
+    if (e.key === ' ') { e.preventDefault(); palco.tocando ? pausarPalco() : tocarPalco(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    // A trava da tela cai quando o app vai para o fundo; pede de novo ao voltar
+    if (!$('palco').hidden && document.visibilityState === 'visible') {
+      navigator.wakeLock?.request('screen').then((w) => { palco.travaTela = w; }).catch(() => {});
+    }
+  });
 
   $('gerar').addEventListener('click', async () => {
     if (!ultimoArquivo) return;
@@ -653,11 +1021,13 @@
         tom: nomeTom(analise.tom, analise.escala),
         nota: analise.tom,
         escala: analise.escala,
+        duracao: audio.duration,
         bpm: analise.bpm,
         titulo: artista && musica ? `${musica} — ${artista}`
           : ultimoArquivo.name.startsWith('gravacao') ? 'Música gravada' : ultimoArquivo.name.replace(/\.[^.]+$/, ''),
       };
       semitons = 0;
+      editarCifra(false);
       folha.id = salvarNoHistorico({ tipo: 'cifra', titulo: folha.titulo, folha });
       mostrarFolha();
       clearInterval(cronometro);
@@ -741,6 +1111,7 @@
     if (item.tipo === 'link') return window.open(item.url, '_blank', 'noopener');
     folha = { ...item.folha, id: item.id };
     semitons = 0;
+    editarCifra(false);
     mostrarFolha();
     $('folha').scrollIntoView({ behavior: 'smooth' });
   });

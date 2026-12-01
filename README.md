@@ -10,6 +10,7 @@ e, se não existir, gera uma cifra com letra e tom.
 - [x] **2.** Gerar cifra a partir de arquivo: acordes/tom/BPM no aparelho (Essentia.js), letra pelo Groq (Whisper), acordes encaixados nas palavras, transposição e PDF
 - [x] **2b.** Gravar a música inteira: pelo microfone ou pelo áudio de outra aba do navegador (para vídeos do YouTube, sem baixar nada)
 - [x] **3.** Histórico (no aparelho), instalar como app (PWA) e receber links compartilhados do YouTube (Android)
+- [x] **4.** Editar a cifra; teclado fácil (desenho e som de cada acorde, inversões que mexem pouco a mão, tom fácil + Transpose, acordes simples); modo tocar com rolagem automática
 
 ## Estrutura
 
@@ -26,6 +27,7 @@ e, se não existir, gera uma cifra com letra e tom.
 - `lib/analise-worker.js`: tom, BPM e perfil de notas (agudo e grave) por batida, no navegador (Essentia.js, licença AGPL)
 - `lib/acordes.js`: reconhecedor de acordes próprio (maior, menor, 7, 7M, m7 e baixo invertido), com preferência pelo tom e suavização das trocas
 - `lib/cifra.js`: junta acordes e letra, transpõe e formata a cifra
+- `lib/teclado.js`: notas de cada acorde no teclado, inversões com pouco movimento, tom mais fácil e acordes simples
 
 ## Rodar
 

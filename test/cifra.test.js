@@ -241,3 +241,13 @@ test('remove alucinações em japonês e inglês', () => {
   ]);
   assert.deepEqual(r.map((x) => x.texto), ['thank you for the music tonight', 'あいうえおかきくけこ']);
 });
+
+import { mapearAcordes, acordesEmOrdem } from '../lib/cifra.js';
+
+test('mapeia acordes mantendo colunas e lista em ordem', () => {
+  const blocos = [{ tipo: 'instrumental', rotulo: 'Intro', acordes: ['F7M', 'G'] }, { tipo: 'verso', acordes: 'Am7    E7/G#', letra: 'xxxx yyyy zzzz' }];
+  const simples = mapearAcordes(blocos, (a) => a.replace(/7M|7|\/.*$/g, ''));
+  assert.deepEqual(simples[0].acordes, ['F', 'G']);
+  assert.equal(simples[1].acordes, 'Am     E');
+  assert.deepEqual(acordesEmOrdem(blocos), ['F7M', 'G', 'Am7', 'E7/G#']);
+});
