@@ -200,3 +200,21 @@ test('não escreve o mesmo acorde duas vezes seguidas na linha', () => {
   const linhas = [{ inicio: 0, fim: 4, texto: 'aaaa bbbb', palavras: [{ inicio: 0 }, { inicio: 2 }] }];
   assert.equal(cifraEmTexto(montarCifra(acordes, linhas)), 'C\naaaa bbbb');
 });
+
+import { letraConfiavel } from '../lib/cifra.js';
+
+test('descarta alucinações do Whisper: contagem, baixa confiança e repetição', () => {
+  const contagem = Array.from({ length: 20 }, (_, i) => ({ inicio: i, fim: i + 1, texto: ` ${i + 3}.` }));
+  const lixo = [
+    { inicio: 30, fim: 31, texto: 'frase inventada', confianca: -1.4 },
+    { inicio: 32, fim: 33, texto: 'la la la la la la', compressao: 3.1 },
+    { inicio: 34, fim: 35, texto: 'linha boa de verdade', confianca: -0.3 },
+  ];
+  const todos = [...contagem, ...lixo];
+  const limpos = limparLetra(todos);
+  assert.deepEqual(limpos.map((s) => s.texto), ['linha boa de verdade']);
+  assert.equal(letraConfiavel(todos, limpos), false);
+  const bons = ['um verso', 'outro verso', 'mais um verso'].map((texto, i) => ({ inicio: i, fim: i + 1, texto }));
+  assert.equal(letraConfiavel(bons, limparLetra(bons)), true);
+  assert.equal(letraConfiavel([], []), true);
+});

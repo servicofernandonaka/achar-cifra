@@ -49,6 +49,7 @@ async function comGroq(audio, res) {
   return res.status(200).json({
     segmentos: (dados.segments || []).map((s) => ({
       inicio: s.start, fim: s.end, texto: s.text, semFala: s.no_speech_prob,
+      confianca: s.avg_logprob, compressao: s.compression_ratio,
     })),
     palavras: (dados.words || []).map((p) => ({ palavra: p.word, inicio: p.start, fim: p.end })),
   });

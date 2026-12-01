@@ -143,7 +143,7 @@
   import { codificarWav, paraBase64, escolherTrecho, normalizarVolume } from './lib/wav.js';
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
-    bemolParaTom, linhasInstrumentais,
+    bemolParaTom, linhasInstrumentais, letraConfiavel,
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
 
@@ -565,7 +565,12 @@
 
       const porBatida = reconhecerAcordes(analise.cromas, analise.baixos, analise.tom, analise.escala);
       const acordes = agruparAcordes(analise.batidas, porBatida, 2, { nota: analise.tom, escala: analise.escala });
-      const linhas = prepararLinhas(limparLetra(letra.segmentos), letra.palavras, 34);
+      let limpos = limparLetra(letra.segmentos);
+      if (!letraConfiavel(letra.segmentos, limpos)) {
+        limpos = [];
+        avisoLetra = 'a transcrição automática não ficou confiável (muito ruído ou pouca voz).';
+      }
+      const linhas = prepararLinhas(limpos, letra.palavras, 34);
       if (!linhas.length && !avisoLetra) avisoLetra = 'a transcrição não encontrou letra cantada.';
       folha = {
         blocos: montarCifra(acordes, linhas),
