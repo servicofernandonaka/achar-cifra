@@ -1,14 +1,23 @@
 // POST /api/letra   corpo: { audio: "<WAV em base64, até ~60s>" }
-// Transcreve a letra com o Whisper do Groq, com o tempo de cada frase e de cada palavra.
-// A chave fica na Vercel, na variável de ambiente GROQ_API_KEY.
+// Transcreve a letra com o tempo de cada frase (e de cada palavra, quando possível).
+// Usa o Groq (Whisper) se GROQ_API_KEY estiver configurada; senão, o Gemini (GEMINI_API_KEY).
+// As chaves ficam nas variáveis de ambiente da Vercel, nunca na página.
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Use POST.' });
-  const chave = process.env.GROQ_API_KEY;
-  if (!chave) return res.status(500).json({ erro: 'Falta configurar a chave GROQ_API_KEY na Vercel.' });
   const audio = req.body && req.body.audio;
   if (!audio) return res.status(400).json({ erro: 'Nenhum áudio recebido.' });
 
+  try {
+    if (process.env.GROQ_API_KEY) return await comGroq(audio, res);
+    if (process.env.GEMINI_API_KEY) return await comGemini(audio, res);
+    return res.status(500).json({ erro: 'Falta configurar a chave GEMINI_API_KEY (ou GROQ_API_KEY) na Vercel.' });
+  } catch (e) {
+    return res.status(502).json({ erro: 'Falha ao falar com o serviço de transcrição.' });
+  }
+}
+
+async function comGroq(audio, res) {
   const form = new FormData();
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: 'audio/wav' }), 'trecho.wav');
   form.append('model', 'whisper-large-v3');
@@ -17,28 +26,84 @@ export default async function handler(req, res) {
   form.append('timestamp_granularities[]', 'word');
   form.append('temperature', '0');
 
-  try {
-    const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${chave}` },
-      body: form,
-    });
-    const dados = await r.json();
-    if (r.status === 429) {
-      return res.status(429).json({ erro: 'Limite grátis do Groq atingido. Tente de novo em alguns minutos.' });
-    }
-    if (!r.ok) {
-      const msg = dados && dados.error && dados.error.message;
-      return res.status(502).json({ erro: `Transcrição: ${msg || 'erro desconhecido'}` });
-    }
-    return res.status(200).json({
-      idioma: dados.language || null,
-      segmentos: (dados.segments || []).map((s) => ({
-        inicio: s.start, fim: s.end, texto: s.text, semFala: s.no_speech_prob,
-      })),
-      palavras: (dados.words || []).map((p) => ({ palavra: p.word, inicio: p.start, fim: p.end })),
-    });
-  } catch (e) {
-    return res.status(502).json({ erro: 'Falha ao falar com o Groq.' });
+  const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body: form,
+  });
+  const dados = await r.json();
+  if (r.status === 429) {
+    return res.status(429).json({ erro: 'Limite grátis do Groq atingido. Tente de novo em alguns minutos.' });
   }
+  if (!r.ok) {
+    return res.status(502).json({ erro: `Transcrição (Groq): ${(dados.error && dados.error.message) || 'erro desconhecido'}` });
+  }
+  return res.status(200).json({
+    segmentos: (dados.segments || []).map((s) => ({
+      inicio: s.start, fim: s.end, texto: s.text, semFala: s.no_speech_prob,
+    })),
+    palavras: (dados.words || []).map((p) => ({ palavra: p.word, inicio: p.start, fim: p.end })),
+  });
+}
+
+const PEDIDO_GEMINI = `Este é um trecho de uma música. Transcreva a letra CANTADA, exatamente como cantada, no idioma original.
+Divida em versos curtos (uma linha de cifra cada, no máximo ~40 caracteres).
+Para cada verso, informe o segundo em que começa e termina dentro deste trecho (números em segundos, com uma casa decimal, ex.: 12.5).
+Não inclua trechos instrumentais, nomes de seções, descrições ou comentários. Não invente letra.
+Se não houver voz cantada, devolva uma lista vazia.`;
+
+async function comGemini(audio, res) {
+  // O modelo pode ser trocado na Vercel (GEMINI_MODEL) sem mexer no código
+  const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const r = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: 'audio/wav', data: audio } },
+            { text: PEDIDO_GEMINI },
+          ],
+        }],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                inicio: { type: 'NUMBER' },
+                fim: { type: 'NUMBER' },
+                texto: { type: 'STRING' },
+              },
+              required: ['inicio', 'fim', 'texto'],
+            },
+          },
+        },
+      }),
+    }
+  );
+  const dados = await r.json();
+  if (r.status === 429) {
+    return res.status(429).json({ erro: 'Limite grátis do Gemini atingido. Tente de novo em alguns minutos.' });
+  }
+  if (!r.ok) {
+    return res.status(502).json({ erro: `Transcrição (Gemini): ${(dados.error && dados.error.message) || 'erro desconhecido'}` });
+  }
+  const texto = dados.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '[]';
+  let versos;
+  try {
+    versos = JSON.parse(texto);
+  } catch {
+    versos = [];
+  }
+  return res.status(200).json({
+    segmentos: (Array.isArray(versos) ? versos : [])
+      .filter((v) => v && typeof v.texto === 'string' && Number.isFinite(v.inicio) && Number.isFinite(v.fim))
+      .map((v) => ({ inicio: v.inicio, fim: Math.max(v.fim, v.inicio + 0.5), texto: v.texto })),
+    palavras: [], // o Gemini não dá o tempo de cada palavra; a cifra distribui os acordes ao longo da frase
+  });
 }
