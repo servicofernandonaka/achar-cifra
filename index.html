@@ -324,27 +324,45 @@
     });
   }
 
-  // Letra: manda pedaços de 60s para o Groq (pelo nosso servidor)
+  // Letra: manda pedaços de 60s para o servidor, 3 ao mesmo tempo
   async function transcreverLetra(audio, aviso) {
-    const PEDACO = 60;
+    const PEDACO = 60, AO_MESMO_TEMPO = 3;
     const n = Math.ceil(audio.duration / PEDACO);
-    const segmentos = [], palavras = [];
-    for (let i = 0; i < n; i++) {
-      aviso(`Transcrevendo a letra… ${i + 1}/${n}`);
+    const resultados = new Array(n);
+    let prontos = 0, proximo = 0;
+    aviso(`Transcrevendo a letra… 0 de ${n}`);
+
+    async function pedaco(i) {
       const inicio = i * PEDACO, fim = Math.min(audio.duration, inicio + PEDACO);
       const wav = paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
-      const r = await fetch('/api/letra', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio: wav }),
-      });
-      const d = await r.json();
+      let r;
+      try {
+        r = await fetch('/api/letra', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audio: wav }),
+          signal: AbortSignal.timeout(90000),
+        });
+      } catch {
+        throw new Error('A transcrição demorou demais (mais de 90s num pedaço).');
+      }
+      const d = await r.json().catch(() => ({ erro: `Servidor respondeu ${r.status}.` }));
       if (!r.ok) throw new Error(d.erro || 'Falha na transcrição.');
-      d.segmentos.forEach((s) => segmentos.push({ ...s, inicio: s.inicio + inicio, fim: s.fim + inicio }));
-      d.palavras.forEach((p) => palavras.push({ ...p, inicio: p.inicio + inicio, fim: p.fim + inicio }));
+      resultados[i] = {
+        segmentos: d.segmentos.map((s) => ({ ...s, inicio: s.inicio + inicio, fim: s.fim + inicio })),
+        palavras: d.palavras.map((p) => ({ ...p, inicio: p.inicio + inicio, fim: p.fim + inicio })),
+      };
+      aviso(`Transcrevendo a letra… ${++prontos} de ${n}`);
     }
+    async function trabalhador() {
+      while (proximo < n) await pedaco(proximo++);
+    }
+    await Promise.all(Array.from({ length: Math.min(AO_MESMO_TEMPO, n) }, trabalhador));
     aviso('Letra pronta ✓');
-    return { segmentos, palavras };
+    return {
+      segmentos: resultados.flatMap((r) => r.segmentos),
+      palavras: resultados.flatMap((r) => r.palavras),
+    };
   }
 
   function mostrarFolha() {
@@ -371,7 +389,13 @@
       $('status-gerar').textContent = txt;
       $('status-gerar').className = erro ? 'erro' : 'em-breve';
     };
-    const atualizar = () => status([estado.acordes, estado.letra].filter(Boolean).join(' · '));
+    const t0 = Date.now();
+    const relogio = () => {
+      const s = Math.round((Date.now() - t0) / 1000);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    };
+    const atualizar = () => status(`⏱ ${relogio()} · ` + [estado.acordes, estado.letra].filter(Boolean).join(' · '));
+    const cronometro = setInterval(atualizar, 1000);
     try {
       status('Lendo o arquivo…');
       const audio = await decodificar(ultimoArquivo).catch(() => {
@@ -399,11 +423,13 @@
       };
       semitons = 0;
       mostrarFolha();
-      status(avisoLetra ? `Cifra sem letra: ${avisoLetra}` : '✓ Cifra gerada', !!avisoLetra);
+      clearInterval(cronometro);
+      status(avisoLetra ? `Cifra sem letra: ${avisoLetra}` : `✓ Cifra gerada em ${relogio()}`, !!avisoLetra);
       $('folha').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       status(err.message, true);
     } finally {
+      clearInterval(cronometro);
       btn.disabled = false;
     }
   });

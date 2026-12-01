@@ -29,7 +29,7 @@ Hospedado na Vercel (importar o repositório do GitHub).
 Variáveis de ambiente na Vercel:
 - `AUDD_TOKEN`: chave da API da AudD (dashboard.audd.io)
 - `GEMINI_API_KEY`: chave do Google AI Studio (aistudio.google.com), usada para transcrever a letra
-- `GEMINI_MODEL` (opcional): modelo do Gemini; padrão `gemini-flash-latest`
+- `GEMINI_MODEL` (opcional): modelo do Gemini; padrão `gemini-2.5-flash`
 - `GROQ_API_KEY` (opcional): se existir, a letra é transcrita pelo Groq (Whisper), com tempo por palavra
 
 Testes: `npm test`

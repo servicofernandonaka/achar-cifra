@@ -8,12 +8,19 @@ export default async function handler(req, res) {
   const audio = req.body && req.body.audio;
   if (!audio) return res.status(400).json({ erro: 'Nenhum áudio recebido.' });
 
+  const t0 = Date.now();
   try {
     if (process.env.GROQ_API_KEY) return await comGroq(audio, res);
     if (process.env.GEMINI_API_KEY) return await comGemini(audio, res);
     return res.status(500).json({ erro: 'Falta configurar a chave GEMINI_API_KEY (ou GROQ_API_KEY) na Vercel.' });
   } catch (e) {
+    console.log('letra: falha', e && e.name, e && e.message);
+    if (e && e.name === 'TimeoutError') {
+      return res.status(504).json({ erro: 'O serviço de transcrição demorou demais para responder.' });
+    }
     return res.status(502).json({ erro: 'Falha ao falar com o serviço de transcrição.' });
+  } finally {
+    console.log(`letra: ${((Date.now() - t0) / 1000).toFixed(1)}s, áudio ${Math.round(audio.length / 1024)} KB`);
   }
 }
 
@@ -30,6 +37,7 @@ async function comGroq(audio, res) {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
     body: form,
+    signal: AbortSignal.timeout(50000),
   });
   const dados = await r.json();
   if (r.status === 429) {
@@ -52,14 +60,13 @@ Para cada verso, informe o segundo em que começa e termina dentro deste trecho 
 Não inclua trechos instrumentais, nomes de seções, descrições ou comentários. Não invente letra.
 Se não houver voz cantada, devolva uma lista vazia.`;
 
-async function comGemini(audio, res) {
-  // O modelo pode ser trocado na Vercel (GEMINI_MODEL) sem mexer no código
-  const modelo = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const r = await fetch(
+function pedirGemini(modelo, audio, semPensar) {
+  return fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+      signal: AbortSignal.timeout(55000),
       body: JSON.stringify({
         contents: [{
           parts: [
@@ -69,6 +76,8 @@ async function comGemini(audio, res) {
         }],
         generationConfig: {
           temperature: 0,
+          // Transcrever não precisa de "raciocínio": desligar deixa bem mais rápido
+          ...(semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
           responseMimeType: 'application/json',
           responseSchema: {
             type: 'ARRAY',
@@ -86,7 +95,25 @@ async function comGemini(audio, res) {
       }),
     }
   );
-  const dados = await r.json();
+}
+
+async function comGemini(audio, res) {
+  // O modelo pode ser trocado na Vercel (GEMINI_MODEL) sem mexer no código
+  let modelo = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  let r = await pedirGemini(modelo, audio, true);
+  let dados = await r.json();
+  if (r.status === 404 && !process.env.GEMINI_MODEL) {
+    // Modelo aposentado: usa o "flash" mais recente
+    modelo = 'gemini-flash-latest';
+    r = await pedirGemini(modelo, audio, true);
+    dados = await r.json();
+  }
+  if (r.status === 400 && /think/i.test(JSON.stringify(dados))) {
+    // Modelo que não aceita desligar o raciocínio: tenta de novo sem essa opção
+    r = await pedirGemini(modelo, audio, false);
+    dados = await r.json();
+  }
+  console.log(`letra: gemini ${modelo} status ${r.status}`);
   if (r.status === 429) {
     return res.status(429).json({ erro: 'Limite grátis do Gemini atingido. Tente de novo em alguns minutos.' });
   }
