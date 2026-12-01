@@ -41,3 +41,14 @@ test('monta o link do Cifra Club', () => {
     'https://www.cifraclub.com.br/legiao-urbana/tempo-perdido/'
   );
 });
+
+import { limparVersao } from '../lib/texto.js';
+
+test('limpa marcas de versões alteradas', () => {
+  assert.equal(limparVersao('killer queen (Sped Up)'), 'killer queen');
+  assert.equal(limparVersao('Sped Up 204'), '');
+  assert.equal(limparVersao('Love of my Life - Slowed + Reverb'), 'Love of my Life');
+  assert.equal(limparVersao('Queen'), 'Queen');
+  assert.equal(limparVersao('Blink-182'), 'Blink-182');
+  assert.equal(limparVersao('Noite Severina'), 'Noite Severina');
+});
