@@ -92,6 +92,11 @@
     .dica { font-size: .9rem; margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--fundo); }
     .dica button { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: .85rem; }
     h3 { font-size: 1rem; margin: 18px 0 8px; }
+    .topo-folha { display: flex; align-items: flex-start; gap: 10px; }
+    .topo-folha h2 { flex: 1; min-width: 0; }
+    #recolher-folha { width: auto; margin: 0; padding: 4px 12px; font-size: 1.1rem; line-height: 1.2; }
+    #folha.recolhida .dica-titulo { display: none; }
+    #folha.recolhida #folha-info { margin-bottom: 0; cursor: pointer; }
     .dobra {
       display: flex; justify-content: space-between; align-items: center; width: 100%;
       margin: 16px 0 8px; padding: 10px 12px; background: var(--fundo); color: var(--texto);
@@ -231,9 +236,13 @@
   </section>
 
   <section class="cartao" id="folha" hidden>
-    <h2 id="folha-titulo" contenteditable="true" spellcheck="false" title="Toque para corrigir o título"></h2>
+    <div class="topo-folha">
+      <h2 id="folha-titulo" contenteditable="true" spellcheck="false" title="Toque para corrigir o título"></h2>
+      <button type="button" id="recolher-folha" class="secundario nao-imprimir" aria-expanded="true" aria-controls="folha-corpo" aria-label="Recolher cifra">▴</button>
+    </div>
     <p class="em-breve nao-imprimir dica-titulo">✎ Toque no título para corrigir o nome.</p>
     <p class="em-breve" id="folha-info"></p>
+    <div id="folha-corpo">
     <div class="ferramentas nao-imprimir">
       <button type="button" class="secundario" id="tom-menos">− ½ tom</button>
       <span id="tom-atual"></span>
@@ -336,6 +345,7 @@
       </div>
     </div>
     <button type="button" id="pdf" class="nao-imprimir">📄 Baixar PDF</button>
+    </div>
   </section>
 
   <section class="cartao" id="historico" hidden>
@@ -924,6 +934,20 @@
     });
   }
 
+  // Cifra inteira recolhível: recolhida mostra só título e tom
+  function recolherFolha(sim) {
+    $('folha-corpo').hidden = sim;
+    $('folha').classList.toggle('recolhida', sim);
+    $('recolher-folha').textContent = sim ? '▾' : '▴';
+    $('recolher-folha').setAttribute('aria-expanded', String(!sim));
+    $('recolher-folha').setAttribute('aria-label', sim ? 'Abrir cifra' : 'Recolher cifra');
+    $('recolher-folha').title = sim ? 'Abrir cifra' : 'Recolher cifra';
+    if (sim) { fecharPainelAcorde(); $('folha').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+  $('recolher-folha').addEventListener('click', () => recolherFolha(!$('folha-corpo').hidden));
+  // Tocar na linha do tom também abre quando está recolhida
+  $('folha-info').addEventListener('click', () => { if ($('folha-corpo').hidden) recolherFolha(false); });
+
   // Seção "Acordes da música": recolhida por padrão, lembra a escolha
   const PREF_ACORDES = 'achar-cifra:acordes-abertos';
   function mostrarSecaoAcordes(aberta) {
@@ -1466,6 +1490,7 @@
       };
       semitons = 0;
       editarCifra(false);
+      recolherFolha(false);
       folha.id = salvarNoHistorico({ tipo: 'cifra', titulo: folha.titulo, folha });
       audioDaFolha = { id: folha.id, blob: ultimoArquivo };
       guardarAudio(folha.id, ultimoArquivo);
@@ -1555,6 +1580,7 @@
     semitons = 0;
     editarCifra(false);
     fecharPaineis();
+    recolherFolha(false);
     mostrarFolha();
     $('folha').scrollIntoView({ behavior: 'smooth' });
   });
