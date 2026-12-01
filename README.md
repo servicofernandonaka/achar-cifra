@@ -9,7 +9,7 @@ e, se não existir, gera uma cifra com letra e tom.
 - [x] **1b.** Gravação pelo microfone (12s) e envio de arquivo → reconhecimento pela AudD → link da cifra
 - [x] **2.** Gerar cifra a partir de arquivo: acordes/tom/BPM no aparelho (Essentia.js), letra pelo Groq (Whisper), acordes encaixados nas palavras, transposição e PDF
 - [x] **2b.** Gravar a música inteira: pelo microfone ou pelo áudio de outra aba do navegador (para vídeos do YouTube, sem baixar nada)
-- [ ] **3.** Histórico, instalar como app, compartilhar direto do YouTube
+- [x] **3.** Histórico (no aparelho), instalar como app (PWA) e receber links compartilhados do YouTube (Android)
 
 ## Estrutura
 
@@ -17,7 +17,8 @@ e, se não existir, gera uma cifra com letra e tom.
 - `api/youtube.js`: pega título do vídeo pelo oEmbed do YouTube (sem baixar o vídeo)
 - `api/cifra.js`: monta o endereço no Cifra Club e testa se existe
 - `api/identificar.js`: manda um trecho de 15s (WAV mono 16 kHz) para a AudD reconhecer a música
-- `lib/texto.js`: limpeza de títulos e geração dos endereços
+- `lib/texto.js`: limpeza de títulos, geração dos endereços e leitura de links compartilhados
+- `manifest.webmanifest`, `sw.js`, `icones/`: instalação como app e destino de compartilhamento
 - `lib/wav.js`: conversão do áudio para WAV no navegador
 - `api/letra-sincronizada.js`: busca a letra já sincronizada no LRCLIB (grátis, sem chave), usada primeiro
 - `lib/lrc.js`: leitura do formato LRC e escolha da versão com duração parecida

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="0" fill="#c2410c"/>
+  <!-- diagrama de acorde: 6 cordas, 4 casas, 3 dedos -->
+  <g stroke="#fff" stroke-linecap="round">
+    <line x1="146" y1="150" x2="366" y2="150" stroke-width="22"/>
+    <g stroke-width="9">
+      <line x1="146" y1="214" x2="366" y2="214"/>
+      <line x1="146" y1="278" x2="366" y2="278"/>
+      <line x1="146" y1="342" x2="366" y2="342"/>
+      <line x1="146" y1="150" x2="146" y2="370"/>
+      <line x1="190" y1="150" x2="190" y2="370"/>
+      <line x1="234" y1="150" x2="234" y2="370"/>
+      <line x1="278" y1="150" x2="278" y2="370"/>
+      <line x1="322" y1="150" x2="322" y2="370"/>
+      <line x1="366" y1="150" x2="366" y2="370"/>
+    </g>
+  </g>
+  <g fill="#fff">
+    <circle cx="190" cy="246" r="21"/>
+    <circle cx="278" cy="310" r="21"/>
+    <circle cx="322" cy="310" r="21"/>
+  </g>
+</svg>

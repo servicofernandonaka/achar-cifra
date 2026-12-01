@@ -52,3 +52,12 @@ test('limpa marcas de versões alteradas', () => {
   assert.equal(limparVersao('Blink-182'), 'Blink-182');
   assert.equal(limparVersao('Noite Severina'), 'Noite Severina');
 });
+
+import { acharLinkYoutube } from '../lib/texto.js';
+
+test('acha o link do YouTube no texto compartilhado', () => {
+  assert.equal(acharLinkYoutube('', 'Olha esse vídeo https://youtu.be/abc123?si=xyz', ''), 'https://youtu.be/abc123?si=xyz');
+  assert.equal(acharLinkYoutube('https://m.youtube.com/watch?v=abc'), 'https://m.youtube.com/watch?v=abc');
+  assert.equal(acharLinkYoutube('https://music.youtube.com/watch?v=abc).'), 'https://music.youtube.com/watch?v=abc');
+  assert.equal(acharLinkYoutube('sem link aqui', null), null);
+});
