@@ -117,6 +117,9 @@ async function comGemini(audio, res) {
   if (r.status === 429) {
     return res.status(429).json({ erro: 'Limite grátis do Gemini atingido. Tente de novo em alguns minutos.' });
   }
+  if (r.status === 503 || r.status === 500) {
+    return res.status(503).json({ erro: 'O Gemini está sobrecarregado agora. Tente de novo em alguns minutos.' });
+  }
   if (!r.ok) {
     return res.status(502).json({ erro: `Transcrição (Gemini): ${(dados.error && dados.error.message) || 'erro desconhecido'}` });
   }

@@ -23,8 +23,15 @@ export default async function handler(req, res) {
     const dados = await r.json();
 
     if (dados.status === 'error') {
-      const msg = dados.error && dados.error.error_message;
-      return res.status(502).json({ erro: `Serviço de reconhecimento: ${msg || 'erro desconhecido'}` });
+      const msg = (dados.error && dados.error.error_message) || '';
+      console.log('identificar: erro da AudD:', msg);
+      if (/fingerprint|audio file|too short|silence/i.test(msg)) {
+        return res.status(422).json({ erro: 'O som desse trecho está baixo ou com ruído demais para reconhecer.' });
+      }
+      if (/limit|quota|exceeded|token/i.test(msg)) {
+        return res.status(502).json({ erro: 'O serviço de reconhecimento recusou o pedido (cota ou chave). Confira o painel da AudD.' });
+      }
+      return res.status(502).json({ erro: 'O serviço de reconhecimento deu erro. Tente de novo.' });
     }
     if (!dados.result) {
       return res.status(404).json({ erro: 'Não reconheci a música. Tente um trecho mais limpo ou mais longo.' });
