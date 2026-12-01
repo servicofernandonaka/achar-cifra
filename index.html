@@ -135,6 +135,7 @@
   import { codificarWav, paraBase64, escolherTrecho } from './lib/wav.js';
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
+    bemolParaTom, linhasInstrumentais,
   } from './lib/cifra.js';
 
   const $ = (id) => document.getElementById(id);
@@ -366,15 +367,18 @@
   }
 
   function mostrarFolha() {
-    const blocos = transporBlocos(folha.blocos, semitons);
+    const bemol = bemolParaTom(folha.nota, folha.escala, semitons);
+    const blocos = transporBlocos(folha.blocos, semitons, bemol);
     $('folha-titulo').textContent = folha.titulo;
-    const tomAgora = transporAcorde(folha.tom.cifra, semitons);
+    const tomAgora = transporAcorde(folha.tom.cifra, semitons, bemol);
     $('folha-info').textContent = semitons
       ? `Tom: ${tomAgora} (original: ${folha.tom.cifra}, ${folha.tom.extenso}) · ${folha.bpm} BPM`
       : `Tom: ${folha.tom.cifra} (${folha.tom.extenso}) · ${folha.bpm} BPM`;
     $('tom-atual').textContent = `Tom: ${tomAgora}`;
     $('cifra-texto').innerHTML = blocos.map((b) => b.tipo === 'instrumental'
-      ? `\n<span class="rot">[${b.rotulo}]</span> <span class="ac">${esc(b.acordes.join('  '))}</span>\n`
+      ? '\n' + linhasInstrumentais(b.acordes).map((l, i) =>
+          (i ? ' '.repeat(b.rotulo.length + 3) : `<span class="rot">[${b.rotulo}]</span> `) +
+          `<span class="ac">${esc(l)}</span>`).join('\n') + '\n'
       : (b.acordes.trim() ? `<span class="ac">${esc(b.acordes)}</span>\n` : '') + esc(b.letra)
     ).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     $('folha').hidden = false;
@@ -403,28 +407,50 @@
       });
       if (audio.duration > 600) throw new Error('Arquivo longo demais (máximo 10 minutos).');
 
-      let avisoLetra = '';
+      let avisoLetra = '', fonteLetra = '';
+      const artista = $('artista').value.trim(), musica = $('musica').value.trim();
+      const tempos = {};
+      const medir = (nome, promessa) => promessa.finally(() => { tempos[nome] = relogio(); });
+
+      // Letra: primeiro a sincronizada pronta (LRCLIB); se não houver, transcreve com IA
+      async function obterLetra() {
+        if (artista && musica) {
+          estado.letra = 'Buscando a letra…'; atualizar();
+          const r = await fetch(`/api/letra-sincronizada?${new URLSearchParams({ artista, musica, duracao: Math.round(audio.duration) })}`)
+            .catch(() => null);
+          if (r && r.ok) {
+            const d = await r.json();
+            if (d.segmentos.length) { fonteLetra = d.fonte; estado.letra = 'Letra pronta ✓'; atualizar(); return d; }
+          }
+        }
+        fonteLetra = 'transcrição automática';
+        return transcreverLetra(audio, (t) => { estado.letra = t; atualizar(); });
+      }
+
       const [analise, letra] = await Promise.all([
-        analisarAcordes(audio, (t) => { estado.acordes = t; atualizar(); }),
-        transcreverLetra(audio, (t) => { estado.letra = t; atualizar(); }).catch((e) => {
+        medir('acordes', analisarAcordes(audio, (t) => { estado.acordes = t; atualizar(); })),
+        medir('letra', obterLetra().catch((e) => {
           avisoLetra = e.message;
           return { segmentos: [], palavras: [] };
-        }),
+        })),
       ]);
 
-      const acordes = agruparAcordes(analise.batidas, analise.acordes);
+      const acordes = agruparAcordes(analise.batidas, analise.acordes, 2, { nota: analise.tom, escala: analise.escala });
       const linhas = prepararLinhas(limparLetra(letra.segmentos), letra.palavras, 34);
-      const artista = $('artista').value.trim(), musica = $('musica').value.trim();
+      if (!linhas.length && !avisoLetra) avisoLetra = 'a transcrição não encontrou letra cantada.';
       folha = {
         blocos: montarCifra(acordes, linhas),
         tom: nomeTom(analise.tom, analise.escala),
+        nota: analise.tom,
+        escala: analise.escala,
         bpm: analise.bpm,
         titulo: artista && musica ? `${musica} — ${artista}` : ultimoArquivo.name.replace(/\.[^.]+$/, ''),
       };
       semitons = 0;
       mostrarFolha();
       clearInterval(cronometro);
-      status(avisoLetra ? `Cifra sem letra: ${avisoLetra}` : `✓ Cifra gerada em ${relogio()}`, !!avisoLetra);
+      const detalhe = `acordes ${tempos.acordes}, letra ${tempos.letra}${fonteLetra ? ` (${fonteLetra})` : ''}`;
+      status(avisoLetra ? `Cifra sem letra: ${avisoLetra} (${detalhe})` : `✓ Cifra gerada em ${relogio()} · ${detalhe}`, !!avisoLetra);
       $('folha').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       status(err.message, true);

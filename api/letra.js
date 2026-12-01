@@ -120,17 +120,41 @@ async function comGemini(audio, res) {
   if (!r.ok) {
     return res.status(502).json({ erro: `Transcrição (Gemini): ${(dados.error && dados.error.message) || 'erro desconhecido'}` });
   }
-  const texto = dados.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '[]';
+  const candidato = dados.candidates?.[0];
+  const motivo = candidato?.finishReason || dados.promptFeedback?.blockReason;
+  const texto = candidato?.content?.parts?.map((p) => p.text || '').join('') || '';
+  console.log(`letra: gemini fim=${motivo} ${texto.length} caracteres`);
+  if (!texto && (motivo === 'RECITATION' || motivo === 'BLOCKLIST' || motivo === 'SAFETY' || motivo === 'PROHIBITED_CONTENT')) {
+    return res.status(422).json({ erro: 'O Gemini não transcreve letras protegidas por direitos autorais.' });
+  }
   let versos;
   try {
-    versos = JSON.parse(texto);
+    versos = JSON.parse(texto || '[]');
   } catch {
     versos = [];
   }
+  // Aceita lista direta ou objeto que contém a lista
+  if (!Array.isArray(versos) && versos && typeof versos === 'object') {
+    versos = Object.values(versos).find(Array.isArray) || [];
+  }
+  const segmentos = (Array.isArray(versos) ? versos : [])
+    .map((v) => ({
+      inicio: tempo(v && (v.inicio ?? v.start)),
+      fim: tempo(v && (v.fim ?? v.end)),
+      texto: v && (v.texto ?? v.text ?? v.line),
+    }))
+    .filter((v) => typeof v.texto === 'string' && v.texto.trim() && Number.isFinite(v.inicio))
+    .map((v) => ({ ...v, fim: Math.max(Number.isFinite(v.fim) ? v.fim : 0, v.inicio + 0.5) }));
   return res.status(200).json({
-    segmentos: (Array.isArray(versos) ? versos : [])
-      .filter((v) => v && typeof v.texto === 'string' && Number.isFinite(v.inicio) && Number.isFinite(v.fim))
-      .map((v) => ({ inicio: v.inicio, fim: Math.max(v.fim, v.inicio + 0.5), texto: v.texto })),
+    segmentos,
     palavras: [], // o Gemini não dá o tempo de cada palavra; a cifra distribui os acordes ao longo da frase
   });
+}
+
+// Aceita 12.5, "12.5" ou "0:12.5"
+function tempo(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string') return NaN;
+  const m = /^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/.exec(v.trim());
+  return m ? Number(m[1] || 0) * 60 + Number(m[2].replace(',', '.')) : NaN;
 }

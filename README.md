@@ -18,7 +18,9 @@ e, se não existir, gera uma cifra com letra e tom.
 - `api/identificar.js`: manda um trecho de 15s (WAV mono 16 kHz) para a AudD reconhecer a música
 - `lib/texto.js`: limpeza de títulos e geração dos endereços
 - `lib/wav.js`: conversão do áudio para WAV no navegador
-- `api/letra.js`: transcreve a letra (60s por vez) com o Gemini, ou com o Groq se configurado
+- `api/letra-sincronizada.js`: busca a letra já sincronizada no LRCLIB (grátis, sem chave), usada primeiro
+- `lib/lrc.js`: leitura do formato LRC e escolha da versão com duração parecida
+- `api/letra.js`: (plano B) transcreve a letra (60s por vez) com o Gemini, ou com o Groq se configurado
 - `lib/analise-worker.js`: tom, BPM e acordes por batida, no navegador (Essentia.js, licença AGPL)
 - `lib/cifra.js`: junta acordes e letra, transpõe e formata a cifra
 

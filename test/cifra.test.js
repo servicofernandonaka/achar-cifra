@@ -111,3 +111,35 @@ test('liga palavras às frases e quebra frase longa na vírgula', () => {
   assert.equal(linhas[1].inicio, 6);
   assert.equal(linhas[1].palavras.length, 9);
 });
+
+import { ajustarAoTom, bemolParaTom, linhasInstrumentais } from '../lib/cifra.js';
+
+test('ajusta maior/menor ao tom (power chords)', () => {
+  assert.equal(ajustarAoTom('C', 'C', 'minor'), 'Cm');
+  assert.equal(ajustarAoTom('F', 'C', 'minor'), 'Fm');
+  assert.equal(ajustarAoTom('G', 'C', 'minor'), 'G');     // V maior é comum em tom menor
+  assert.equal(ajustarAoTom('G#m', 'C', 'minor'), 'G#');  // vira Ab depois, na grafia
+  assert.equal(ajustarAoTom('Em', 'C', 'major'), 'Em');
+  assert.equal(ajustarAoTom('E', 'C', 'major'), 'E');     // fora do padrão, mas pode ser de propósito
+  assert.equal(ajustarAoTom('Dm', 'C', 'major'), 'Dm');
+  assert.equal(ajustarAoTom('D', 'C', 'major'), 'Dm');
+});
+
+test('grafia com bemóis em Dó menor', () => {
+  assert.equal(bemolParaTom('C', 'minor'), true);
+  assert.equal(bemolParaTom('E', 'major'), false);
+  const b = [0, 1, 2, 3, 4, 5];
+  assert.deepEqual(
+    agruparAcordes(b, ['C', 'C', 'G#', 'G#', 'A#', 'A#'], 2, { nota: 'C', escala: 'minor' }).map((t) => t.acorde),
+    ['Cm', 'Ab', 'Bb']
+  );
+});
+
+test('trecho instrumental quebra a cada 8 acordes', () => {
+  const ac = 'C D E F G A B C D E'.split(' ');
+  assert.deepEqual(linhasInstrumentais(ac), ['C  D  E  F  G  A  B  C', 'D  E']);
+  assert.equal(
+    cifraEmTexto([{ tipo: 'instrumental', rotulo: 'Intro', acordes: ac }]),
+    '[Intro] C  D  E  F  G  A  B  C\n        D  E'
+  );
+});
