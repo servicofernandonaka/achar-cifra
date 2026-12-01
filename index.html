@@ -146,6 +146,7 @@
     bemolParaTom, linhasInstrumentais, letraConfiavel,
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
+  import { estimarDeslocamento, deslocarLinhas } from './lib/lrc.js';
 
   const $ = (id) => document.getElementById(id);
 
@@ -447,44 +448,47 @@
     });
   }
 
-  // Letra: manda pedaços de 60s para o servidor, 3 ao mesmo tempo
+  // Transcreve um trecho do áudio (até 60s) pelo servidor; tempos já ajustados ao áudio inteiro
+  async function transcreverTrecho(audio, inicio, fim, aviso, tentativa = 0) {
+    const wav = paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
+    let r;
+    try {
+      r = await fetch('/api/letra', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: wav }),
+        signal: AbortSignal.timeout(90000),
+      });
+    } catch {
+      throw new Error('A transcrição demorou demais (mais de 90s num pedaço).');
+    }
+    const d = await r.json().catch(() => ({ erro: `Servidor respondeu ${r.status}.` }));
+    if ((r.status === 503 || r.status === 429) && tentativa < 2) {
+      // Serviço sobrecarregado: espera e tenta de novo (4s, depois 10s)
+      aviso('Transcrição ocupada, tentando de novo…');
+      await new Promise((ok) => setTimeout(ok, tentativa ? 10000 : 4000));
+      return transcreverTrecho(audio, inicio, fim, aviso, tentativa + 1);
+    }
+    if (!r.ok) throw new Error(d.erro || 'Falha na transcrição.');
+    return {
+      segmentos: d.segmentos.map((s) => ({ ...s, inicio: s.inicio + inicio, fim: s.fim + inicio })),
+      palavras: d.palavras.map((p) => ({ ...p, inicio: p.inicio + inicio, fim: p.fim + inicio })),
+    };
+  }
+
+  // Letra completa: pedaços de 60s, 3 ao mesmo tempo
   async function transcreverLetra(audio, aviso) {
     const PEDACO = 60, AO_MESMO_TEMPO = 3;
     const n = Math.ceil(audio.duration / PEDACO);
     const resultados = new Array(n);
     let prontos = 0, proximo = 0;
     aviso(`Transcrevendo a letra… 0 de ${n}`);
-
-    async function pedaco(i, tentativa) {
-      const inicio = i * PEDACO, fim = Math.min(audio.duration, inicio + PEDACO);
-      const wav = paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
-      let r;
-      try {
-        r = await fetch('/api/letra', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ audio: wav }),
-          signal: AbortSignal.timeout(90000),
-        });
-      } catch {
-        throw new Error('A transcrição demorou demais (mais de 90s num pedaço).');
-      }
-      const d = await r.json().catch(() => ({ erro: `Servidor respondeu ${r.status}.` }));
-      if ((r.status === 503 || r.status === 429) && (tentativa || 0) < 2) {
-        // Serviço sobrecarregado: espera e tenta de novo (4s, depois 10s)
-        aviso(`Transcrição ocupada, tentando de novo…`);
-        await new Promise((ok) => setTimeout(ok, tentativa ? 10000 : 4000));
-        return pedaco(i, (tentativa || 0) + 1);
-      }
-      if (!r.ok) throw new Error(d.erro || 'Falha na transcrição.');
-      resultados[i] = {
-        segmentos: d.segmentos.map((s) => ({ ...s, inicio: s.inicio + inicio, fim: s.fim + inicio })),
-        palavras: d.palavras.map((p) => ({ ...p, inicio: p.inicio + inicio, fim: p.fim + inicio })),
-      };
-      aviso(`Transcrevendo a letra… ${++prontos} de ${n}`);
-    }
     async function trabalhador() {
-      while (proximo < n) await pedaco(proximo++);
+      while (proximo < n) {
+        const i = proximo++;
+        resultados[i] = await transcreverTrecho(audio, i * PEDACO, Math.min(audio.duration, (i + 1) * PEDACO), aviso);
+        aviso(`Transcrevendo a letra… ${++prontos} de ${n}`);
+      }
     }
     await Promise.all(Array.from({ length: Math.min(AO_MESMO_TEMPO, n) }, trabalhador));
     aviso('Letra pronta ✓');
@@ -492,6 +496,21 @@
       segmentos: resultados.flatMap((r) => r.segmentos),
       palavras: resultados.flatMap((r) => r.palavras),
     };
+  }
+
+  // Letra pronta com outra duração (ex.: gravação que começou antes/depois):
+  // transcreve dois trechos da gravação e descobre o atraso comparando as frases.
+  async function sincronizarComGravacao(audio, linhas, aviso) {
+    aviso('Sincronizando a letra com a gravação…');
+    const D = audio.duration, T = Math.min(45, D);
+    const posicoes = D <= 60 ? [0] : [0.2, 0.55].map((f) => Math.max(0, Math.min(D - T, D * f)));
+    const trechos = await Promise.all(posicoes.map((ini) =>
+      transcreverTrecho(audio, ini, ini + T, aviso).catch(() => ({ segmentos: [] }))));
+    const transcrito = limparLetra(trechos.flatMap((t) => t.segmentos));
+    const r = estimarDeslocamento(linhas, transcrito);
+    if (!r) return null;
+    const ajustadas = deslocarLinhas(linhas, r.deslocamento, D);
+    return ajustadas.length >= 3 ? { linhas: ajustadas, deslocamento: r.deslocamento } : null;
   }
 
   function mostrarFolha() {
@@ -542,17 +561,34 @@
 
       // Letra: primeiro a sincronizada pronta (LRCLIB); se não houver, transcreve com IA
       async function obterLetra() {
+        const avisoL = (t) => { estado.letra = t; atualizar(); };
         if (artista && musica) {
-          estado.letra = 'Buscando a letra…'; atualizar();
-          const r = await fetch(`/api/letra-sincronizada?${new URLSearchParams({ artista, musica, duracao: Math.round(audio.duration) })}`)
-            .catch(() => null);
-          if (r && r.ok) {
+          avisoL('Buscando a letra…');
+          const buscar = async (livre) => {
+            const q = { artista, musica, duracao: Math.round(audio.duration), ...(livre ? { livre: 1 } : {}) };
+            const r = await fetch(`/api/letra-sincronizada?${new URLSearchParams(q)}`).catch(() => null);
+            if (!r || !r.ok) return null;
             const d = await r.json();
-            if (d.segmentos.length) { fonteLetra = d.fonte; estado.letra = 'Letra pronta ✓'; atualizar(); return d; }
+            return d.segmentos.length ? d : null;
+          };
+          // 1) letra pronta com a mesma duração: usa direto
+          const exata = await buscar(false);
+          if (exata) { fonteLetra = exata.fonte; avisoL('Letra pronta ✓'); return exata; }
+          // 2) letra pronta de outra duração: sincroniza com a gravação
+          const solta = await buscar(true);
+          if (solta) {
+            const s = await sincronizarComGravacao(audio, solta.segmentos, avisoL).catch(() => null);
+            if (s) {
+              const sinal = s.deslocamento >= 0 ? '+' : '−';
+              fonteLetra = `LRCLIB, sincronizada ${sinal}${Math.abs(s.deslocamento).toFixed(1)}s`;
+              avisoL('Letra pronta ✓');
+              return { segmentos: s.linhas, palavras: [] };
+            }
           }
         }
+        // 3) sem letra pronta (ou não deu para sincronizar): transcrição completa
         fonteLetra = 'transcrição automática';
-        return transcreverLetra(audio, (t) => { estado.letra = t; atualizar(); });
+        return transcreverLetra(audio, avisoL);
       }
 
       const [analise, letra] = await Promise.all([

@@ -26,3 +26,50 @@ test('escolhe a versão com duração parecida e com tempo', () => {
   assert.equal(escolherLetra(rs, 180), null); // versão diferente (ao vivo, remix…): tempos não batem
   assert.equal(escolherLetra([], 200), null);
 });
+
+import { semelhanca, estimarDeslocamento, deslocarLinhas } from '../lib/lrc.js';
+
+// Texto fictício (não é letra de música real)
+const letra = [
+  { inicio: 10, fim: 13, texto: 'o barco azul passou na beira do rio' },
+  { inicio: 14, fim: 17, texto: 'e a gente ficou olhando a tarde inteira' },
+  { inicio: 30, fim: 33, texto: 'vem comigo dançar na praça da cidade' },   // refrão
+  { inicio: 34, fim: 37, texto: 'que a noite é longa e a lua já chegou' },
+  { inicio: 60, fim: 63, texto: 'vem comigo dançar na praça da cidade' },   // refrão de novo
+  { inicio: 64, fim: 67, texto: 'que a noite é longa e a lua já chegou' },
+];
+
+test('semelhança entre frases', () => {
+  assert.ok(semelhanca('O barco azul passou na beira do rio!', letra[0].texto) > 0.9);
+  assert.ok(semelhanca('o barco passou no rio azul hoje', letra[0].texto) >= 0.6); // transcrição imperfeita
+  assert.equal(semelhanca('vem', 'vem comigo'), 0);                                 // curtas demais
+  assert.ok(semelhanca(letra[0].texto, letra[3].texto) < 0.3);
+});
+
+test('acha o atraso da gravação mesmo com refrão repetido', () => {
+  // gravação começou 7,5s "antes": tudo aparece 7,5s depois
+  const transcrito = [
+    { inicio: 17.6, texto: 'o barco azul passou na beira do rio' },
+    { inicio: 37.4, texto: 'vem comigo dançar na praça da cidade' },
+    { inicio: 41.5, texto: 'que a noite é longa e a lua chegou' },
+  ];
+  const r = estimarDeslocamento(letra, transcrito);
+  assert.ok(Math.abs(r.deslocamento - 7.5) <= 0.2, JSON.stringify(r));
+  assert.ok(r.apoio >= 3);
+  // gravação que começou no meio (deslocamento negativo)
+  const r2 = estimarDeslocamento(letra, [
+    { inicio: 2, texto: 'vem comigo dançar na praça da cidade' },
+    { inicio: 6.1, texto: 'que a noite é longa e a lua já chegou' },
+  ]);
+  assert.ok([-28, -58].some((d) => Math.abs(r2.deslocamento - d) <= 0.2), JSON.stringify(r2));
+});
+
+test('não confia quando não há frases em comum', () => {
+  assert.equal(estimarDeslocamento(letra, [{ inicio: 5, texto: 'nada a ver com essa musica aqui' }]), null);
+  assert.equal(estimarDeslocamento(letra, [{ inicio: 17.5, texto: 'o barco azul passou na beira do rio' }]), null); // só 1 apoio
+});
+
+test('desloca e corta o que fica fora da gravação', () => {
+  const r = deslocarLinhas(letra, -20, 30);
+  assert.deepEqual(r.map((l) => l.inicio), [10, 14]);
+});
