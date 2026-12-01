@@ -377,7 +377,7 @@
     $('tom-atual').textContent = `Tom: ${tomAgora}`;
     $('cifra-texto').innerHTML = blocos.map((b) => b.tipo === 'instrumental'
       ? '\n' + linhasInstrumentais(b.acordes).map((l, i) =>
-          (i ? ' '.repeat(b.rotulo.length + 3) : `<span class="rot">[${b.rotulo}]</span> `) +
+          (!b.rotulo ? '' : i ? ' '.repeat(b.rotulo.length + 3) : `<span class="rot">[${b.rotulo}]</span> `) +
           `<span class="ac">${esc(l)}</span>`).join('\n') + '\n'
       : (b.acordes.trim() ? `<span class="ac">${esc(b.acordes)}</span>\n` : '') + esc(b.letra)
     ).join('\n').replace(/\n{3,}/g, '\n\n').trim();

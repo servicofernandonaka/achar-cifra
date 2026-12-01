@@ -143,3 +143,27 @@ test('trecho instrumental quebra a cada 8 acordes', () => {
     '[Intro] C  D  E  F  G  A  B  C\n        D  E'
   );
 });
+
+test('não repete acorde que continua soando; pausa curta sem rótulo', () => {
+  const acordes = [{ inicio: 0, acorde: 'Cm' }, { inicio: 6, acorde: 'Fm' }, { inicio: 13, acorde: 'Ab' }];
+  const linhas = [
+    { inicio: 1, fim: 3, texto: 'linha um' },
+    { inicio: 3.2, fim: 5.5, texto: 'linha dois' },
+    { inicio: 6, fim: 8, texto: 'linha tres' },
+    { inicio: 14, fim: 16, texto: 'linha quatro' },
+  ];
+  assert.equal(cifraEmTexto(montarCifra(acordes, linhas)), [
+    '[Intro] Cm',
+    '',
+    'Cm',             // depois da intro, mostra o acorde que está soando
+    'linha um',
+    'linha dois',     // Cm continua: não repete
+    'Fm',
+    'linha tres',
+    '',
+    'Ab',             // pausa de 6s: só os acordes, sem [Solo]
+    '',
+    'Ab',
+    'linha quatro',
+  ].join('\n'));
+});
