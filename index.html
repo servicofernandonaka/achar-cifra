@@ -62,6 +62,8 @@
     #cifra-texto .ac { color: var(--destaque); font-weight: 700; }
     #cifra-texto .rot { color: var(--suave); }
     #status-gerar:not(:empty) { margin-top: 10px; }
+    #dica-aba { margin-top: 10px; font-size: .85rem; }
+    button.gravando { border-color: var(--destaque); color: var(--destaque); }
     @page { margin: 16mm; }
     @media print {
       :root { --fundo: #fff; --cartao: #fff; --texto: #000; --suave: #444; --destaque: #000; }
@@ -92,6 +94,12 @@
       <button type="button" id="gravar" class="secundario">🎙 Gravar 12s</button>
       <button type="button" id="escolher" class="secundario">📁 Arquivo</button>
     </div>
+    <label style="margin-top:14px">Para gerar a cifra de um vídeo (ex.: YouTube), grave a música inteira:</label>
+    <div class="linha">
+      <button type="button" id="gravar-inteira" class="secundario">🎙 Pelo microfone</button>
+      <button type="button" id="gravar-aba" class="secundario">🖥 De outra aba</button>
+    </div>
+    <p class="em-breve" id="dica-aba" hidden>No computador: abra o vídeo em outra aba, toque em “De outra aba”, escolha a aba do vídeo e marque <b>“Compartilhar áudio da aba”</b>. Depois dê play no vídeo.</p>
     <input id="arquivo" type="file" accept="audio/*,video/*" hidden>
     <p class="em-breve" id="status-audio" aria-live="polite"></p>
     <button type="button" id="gerar" hidden>🎼 Gerar cifra com letra deste arquivo</button>
@@ -230,8 +238,11 @@
     return paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
   }
 
+  const botoesAudio = ['gravar', 'escolher', 'gravar-inteira', 'gravar-aba'];
+  const travarBotoes = (sim, exceto) => botoesAudio.forEach((id) => { if (id !== exceto) $(id).disabled = sim; });
+
   async function identificarAudio(blob, usarTudo) {
-    $('gravar').disabled = $('escolher').disabled = true;
+    travarBotoes(true);
     try {
       statusAudio('Preparando o áudio…');
       let audio;
@@ -259,19 +270,114 @@
     } catch (err) {
       statusAudio(err.message, true);
     } finally {
-      $('gravar').disabled = $('escolher').disabled = false;
+      travarBotoes(false);
     }
   }
 
   $('escolher').addEventListener('click', () => $('arquivo').click());
+  function usarAudio(f) {
+    ultimoArquivo = f;
+    $('gerar').hidden = false;
+    $('gerar').textContent = f.name.startsWith('gravacao') ? '🎼 Gerar cifra com letra desta gravação' : '🎼 Gerar cifra com letra deste arquivo';
+    $('status-gerar').textContent = '';
+    identificarAudio(f, false);
+  }
+
   $('arquivo').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (!f) return;
-    ultimoArquivo = f;
-    $('gerar').hidden = false;
-    $('status-gerar').textContent = '';
-    identificarAudio(f, false);
+    if (f) usarAudio(f);
+  });
+
+  // ---------- Gravar a música inteira (microfone ou áudio de outra aba) ----------
+
+  const MAX_GRAVACAO = 10 * 60; // segundos
+  let gravacao = null; // { rec, stream, botao, rotulo, relogio }
+
+  function pararGravacao() {
+    if (gravacao && gravacao.rec.state !== 'inactive') gravacao.rec.stop();
+  }
+
+  function gravarStream(stream, botao, aviso) {
+    const audio = new MediaStream(stream.getAudioTracks());
+    const rec = new MediaRecorder(audio);
+    const partes = [];
+    const rotulo = $(botao).textContent;
+    const t0 = Date.now();
+    rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
+    rec.onstop = () => {
+      clearInterval(gravacao.relogio);
+      stream.getTracks().forEach((t) => t.stop());
+      $(botao).textContent = rotulo;
+      $(botao).classList.remove('gravando');
+      gravacao = null;
+      const segundos = (Date.now() - t0) / 1000;
+      if (segundos < 20) {
+        travarBotoes(false);
+        return statusAudio('Gravação curta demais para gerar a cifra (mínimo 20 segundos).', true);
+      }
+      const tipo = rec.mimeType || 'audio/webm';
+      const ext = tipo.includes('mp4') ? 'm4a' : tipo.includes('ogg') ? 'ogg' : 'webm';
+      usarAudio(new File(partes, `gravacao.${ext}`, { type: tipo }));
+    };
+    // Se a pessoa clicar em "Parar de compartilhar" no navegador, termina a gravação
+    stream.getTracks().forEach((t) => t.addEventListener('ended', pararGravacao));
+    travarBotoes(true, botao);
+    $(botao).classList.add('gravando');
+    rec.start(1000);
+    const atualizar = () => {
+      const s = Math.round((Date.now() - t0) / 1000);
+      $(botao).textContent = `⏹ Parar (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})`;
+      if (s >= MAX_GRAVACAO) pararGravacao();
+    };
+    gravacao = { rec, stream, botao, relogio: setInterval(atualizar, 1000) };
+    atualizar();
+    statusAudio(aviso);
+  }
+
+  $('gravar-inteira').addEventListener('click', async () => {
+    if (gravacao) return pararGravacao();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+    } catch {
+      return statusAudio('Sem acesso ao microfone. Libere a permissão no navegador.', true);
+    }
+    gravarStream(stream, 'gravar-inteira', '🔴 Gravando… toque a música do começo ao fim, perto do celular, e depois toque em Parar.');
+  });
+
+  // Gravar o áudio de outra aba só existe em navegadores de computador
+  const podeGravarAba = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)
+    && !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (!podeGravarAba) {
+    $('gravar-aba').disabled = true;
+    $('gravar-aba').title = 'Disponível no Chrome ou Edge de computador';
+    $('gravar-aba').textContent = '🖥 Só no computador';
+  } else {
+    $('dica-aba').hidden = false;
+  }
+
+  $('gravar-aba').addEventListener('click', async () => {
+    if (gravacao) return pararGravacao();
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, // o navegador exige vídeo para compartilhar a aba; só o áudio é gravado
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+        preferCurrentTab: false,
+        selfBrowserSurface: 'exclude',
+        systemAudio: 'include',
+      });
+    } catch {
+      return statusAudio('Compartilhamento cancelado.', true);
+    }
+    if (!stream.getAudioTracks().length) {
+      stream.getTracks().forEach((t) => t.stop());
+      return statusAudio('Sem áudio: ao escolher a aba, marque “Compartilhar áudio da aba”.', true);
+    }
+    gravarStream(stream, 'gravar-aba', '🔴 Gravando a aba… dê play no vídeo desde o começo e toque em Parar quando a música acabar.');
   });
 
   $('gravar').addEventListener('click', async () => {
@@ -291,7 +397,7 @@
       stream.getTracks().forEach((t) => t.stop());
       identificarAudio(new Blob(partes, { type: rec.mimeType }), true);
     };
-    $('gravar').disabled = $('escolher').disabled = true;
+    travarBotoes(true);
     rec.start();
     let falta = 12;
     statusAudio(`🔴 Gravando… ${falta}s (aproxime o celular do som)`);

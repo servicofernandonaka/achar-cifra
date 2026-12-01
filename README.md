@@ -8,6 +8,7 @@ e, se não existir, gera uma cifra com letra e tom.
 - [x] **1a.** Link do YouTube → identifica artista/música → link da cifra no Cifra Club
 - [x] **1b.** Gravação pelo microfone (12s) e envio de arquivo → reconhecimento pela AudD → link da cifra
 - [x] **2.** Gerar cifra a partir de arquivo: acordes/tom/BPM no aparelho (Essentia.js), letra pelo Groq (Whisper), acordes encaixados nas palavras, transposição e PDF
+- [x] **2b.** Gravar a música inteira: pelo microfone ou pelo áudio de outra aba do navegador (para vídeos do YouTube, sem baixar nada)
 - [ ] **3.** Histórico, instalar como app, compartilhar direto do YouTube
 
 ## Estrutura
