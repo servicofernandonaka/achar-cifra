@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  agruparAcordes, montarCifra, cifraEmTexto, transporAcorde, transporBlocos,
+  nomeTom, limparLetra, normalizarAcorde,
+} from '../lib/cifra.js';
+
+test('normaliza grafia: A# vira Bb, D#m vira Ebm', () => {
+  assert.equal(normalizarAcorde('A#'), 'Bb');
+  assert.equal(normalizarAcorde('D#m'), 'Ebm');
+  assert.equal(normalizarAcorde('C#m'), 'C#m');
+});
+
+test('transpõe acordes', () => {
+  assert.equal(transporAcorde('C', 2), 'D');
+  assert.equal(transporAcorde('Am', -2), 'Gm');
+  assert.equal(transporAcorde('B', 1), 'C');
+  assert.equal(transporAcorde('Bbm', 1), 'Bm');
+});
+
+test('nome do tom', () => {
+  assert.deepEqual(nomeTom('C', 'major'), { cifra: 'C', extenso: 'Dó maior' });
+  assert.deepEqual(nomeTom('A#', 'minor'), { cifra: 'Bbm', extenso: 'Si♭ menor' });
+});
+
+test('agrupa batidas e remove trocas de 1 batida', () => {
+  const b = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
+  const a = ['C', 'C', 'C', 'G', 'C', 'G', 'G', 'G'];
+  assert.deepEqual(agruparAcordes(b, a), [
+    { inicio: 0, acorde: 'C' },
+    { inicio: 2.5, acorde: 'G' },
+  ]);
+});
+
+test('remove alucinações e trechos sem fala', () => {
+  const r = limparLetra([
+    { inicio: 0, fim: 2, texto: ' Legendas pela comunidade Amara.org ' },
+    { inicio: 2, fim: 4, texto: 'la la', semFala: 0.9 },
+    { inicio: 4, fim: 6, texto: '  Eu sei  que vou ' },
+  ]);
+  assert.deepEqual(r, [{ inicio: 4, fim: 6, texto: 'Eu sei que vou' }]);
+});
+
+test('coloca acordes sobre as palavras certas (com tempo por palavra)', () => {
+  const acordes = [
+    { inicio: 0, acorde: 'G' },
+    { inicio: 4, acorde: 'D' },
+    { inicio: 6.1, acorde: 'Em' },
+    { inicio: 8, acorde: 'C' },
+  ];
+  const linhas = [
+    { inicio: 4, fim: 7.5, texto: 'Eu sei que vou te amar',
+      palavras: [4, 4.5, 5, 5.5, 6, 6.5].map((inicio) => ({ inicio })) },
+    { inicio: 8, fim: 10, texto: 'Por toda a minha vida',
+      palavras: [8, 8.4, 8.8, 9.2, 9.6].map((inicio) => ({ inicio })) },
+  ];
+  const texto = cifraEmTexto(montarCifra(acordes, linhas));
+  assert.equal(texto, [
+    '[Intro] G',
+    '',
+    'D              Em',
+    'Eu sei que vou te amar',
+    'C',
+    'Por toda a minha vida',
+  ].join('\n'));
+});
+
+test('sem tempo por palavra, distribui proporcionalmente', () => {
+  const acordes = [{ inicio: 0, acorde: 'A' }, { inicio: 5, acorde: 'E' }];
+  const linhas = [{ inicio: 0, fim: 10, texto: 'aaaa bbbb cccc dddd' }];
+  assert.equal(cifraEmTexto(montarCifra(acordes, linhas)), 'A         E\naaaa bbbb cccc dddd');
+});
+
+test('solo entre versos e final', () => {
+  const acordes = [
+    { inicio: 0, acorde: 'C' }, { inicio: 3, acorde: 'F' },
+    { inicio: 5, acorde: 'G' }, { inicio: 20, acorde: 'Am' },
+  ];
+  const linhas = [
+    { inicio: 0, fim: 2, texto: 'primeira linha' },
+    { inicio: 10, fim: 12, texto: 'segunda linha' },
+  ];
+  assert.equal(cifraEmTexto(montarCifra(acordes, linhas)), [
+    'C',
+    'primeira linha',
+    '',
+    '[Solo] F  G',
+    '',
+    'G',
+    'segunda linha',
+    '',
+    '[Final] Am',
+  ].join('\n'));
+});
+
+test('transpor mantém colunas e não cola acordes', () => {
+  const blocos = [{ tipo: 'verso', acordes: 'C  G', letra: 'ab cd' }, { tipo: 'instrumental', rotulo: 'Intro', acordes: ['Am'] }];
+  assert.deepEqual(transporBlocos(blocos, 1), [
+    { tipo: 'verso', acordes: 'C# G#', letra: 'ab cd' },
+    { tipo: 'instrumental', rotulo: 'Intro', acordes: ['Bbm'] },
+  ]);
+});
+
+import { prepararLinhas } from '../lib/cifra.js';
+
+test('liga palavras às frases e quebra frase longa na vírgula', () => {
+  const texto = 'Eu sei que vou te amar, por toda a minha vida eu vou te amar';
+  const ps = texto.split(' ').map((_, i) => ({ inicio: i }));
+  const linhas = prepararLinhas([{ inicio: 0, fim: 15, texto }], ps);
+  assert.deepEqual(linhas.map((l) => l.texto), ['Eu sei que vou te amar,', 'por toda a minha vida eu vou te amar']);
+  assert.equal(linhas[1].inicio, 6);
+  assert.equal(linhas[1].palavras.length, 9);
+});

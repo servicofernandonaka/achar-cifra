@@ -50,6 +50,27 @@
     #resultado a.principal { border-color: var(--ok); color: var(--ok); }
     .erro { color: var(--destaque); }
     [hidden] { display: none !important; }
+    h2 { font-size: 1.25rem; margin: 0; }
+    .ferramentas { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 14px 0; }
+    .ferramentas button { margin: 0; }
+    #tom-atual { font-weight: 700; text-align: center; min-width: 5.5em; }
+    #cifra-texto {
+      font: 13px/1.45 ui-monospace, Menlo, Consolas, "Liberation Mono", monospace;
+      background: var(--fundo); border-radius: 10px; padding: 14px; margin: 0;
+      overflow-x: auto; white-space: pre;
+    }
+    #cifra-texto .ac { color: var(--destaque); font-weight: 700; }
+    #cifra-texto .rot { color: var(--suave); }
+    #status-gerar:not(:empty) { margin-top: 10px; }
+    @page { margin: 16mm; }
+    @media print {
+      :root { --fundo: #fff; --cartao: #fff; --texto: #000; --suave: #444; --destaque: #000; }
+      body { background: #fff; }
+      main { padding: 0; max-width: none; }
+      main > *:not(#folha), .nao-imprimir { display: none !important; }
+      #folha { border: 0; padding: 0; }
+      #cifra-texto { padding: 0; font-size: 10.5pt; overflow: visible; }
+    }
   </style>
 </head>
 <body>
@@ -73,6 +94,8 @@
     </div>
     <input id="arquivo" type="file" accept="audio/*,video/*" hidden>
     <p class="em-breve" id="status-audio" aria-live="polite"></p>
+    <button type="button" id="gerar" hidden>🎼 Gerar cifra com letra deste arquivo</button>
+    <p class="em-breve" id="status-gerar" aria-live="polite"></p>
   </section>
 
   <section class="cartao" id="confirmar" hidden>
@@ -93,10 +116,26 @@
     <div id="resultado"></div>
   </section>
 
+  <section class="cartao" id="folha" hidden>
+    <h2 id="folha-titulo"></h2>
+    <p class="em-breve" id="folha-info"></p>
+    <div class="ferramentas nao-imprimir">
+      <button type="button" class="secundario" id="tom-menos">− ½ tom</button>
+      <span id="tom-atual"></span>
+      <button type="button" class="secundario" id="tom-mais">+ ½ tom</button>
+    </div>
+    <pre id="cifra-texto"></pre>
+    <p class="em-breve nao-imprimir">Rascunho automático: confira os acordes de ouvido.</p>
+    <button type="button" id="pdf" class="nao-imprimir">📄 Baixar PDF</button>
+  </section>
+
 </main>
 
 <script type="module">
   import { codificarWav, paraBase64, escolherTrecho } from './lib/wav.js';
+  import {
+    agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
+  } from './lib/cifra.js';
 
   const $ = (id) => document.getElementById(id);
 
@@ -161,22 +200,32 @@
   };
 
   // Decodifica o áudio, pega um trecho, converte para mono 16 kHz e gera WAV em base64.
-  async function prepararAudio(blob, usarTudo) {
+  async function decodificar(blob) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx();
-    const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
-    ctx.close();
-    const { inicio, fim } = usarTudo
-      ? { inicio: 0, fim: Math.min(audio.duration, 20) }
-      : escolherTrecho(audio.duration);
-    const taxa = 16000;
+    try {
+      return await ctx.decodeAudioData(await blob.arrayBuffer());
+    } finally {
+      ctx.close();
+    }
+  }
+
+  // Converte um trecho para mono na taxa pedida
+  async function reamostrar(audio, taxa, inicio, fim) {
     const off = new OfflineAudioContext(1, Math.ceil((fim - inicio) * taxa), taxa);
     const fonte = off.createBufferSource();
     fonte.buffer = audio;
     fonte.connect(off.destination);
     fonte.start(0, inicio, fim - inicio);
-    const pronto = await off.startRendering();
-    return paraBase64(codificarWav(pronto.getChannelData(0), taxa));
+    return (await off.startRendering()).getChannelData(0);
+  }
+
+  async function prepararAudio(blob, usarTudo) {
+    const audio = await decodificar(blob);
+    const { inicio, fim } = usarTudo
+      ? { inicio: 0, fim: Math.min(audio.duration, 20) }
+      : escolherTrecho(audio.duration);
+    return paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
   }
 
   async function identificarAudio(blob, usarTudo) {
@@ -216,7 +265,11 @@
   $('arquivo').addEventListener('change', (e) => {
     const f = e.target.files[0];
     e.target.value = '';
-    if (f) identificarAudio(f, false);
+    if (!f) return;
+    ultimoArquivo = f;
+    $('gerar').hidden = false;
+    $('status-gerar').textContent = '';
+    identificarAudio(f, false);
   });
 
   $('gravar').addEventListener('click', async () => {
@@ -246,6 +299,125 @@
       clearInterval(t);
       rec.stop();
     }, 1000);
+  });
+
+  // ---------- Gerar a cifra a partir do arquivo ----------
+
+  let ultimoArquivo = null;
+  let folha = null; // { blocos, tom, bpm, titulo }
+  let semitons = 0;
+
+  const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+  // Acordes, tom e BPM: roda no aparelho, em segundo plano
+  async function analisarAcordes(audio, aviso) {
+    const amostras = new Float32Array(await reamostrar(audio, 44100, 0, audio.duration));
+    return new Promise((ok, falha) => {
+      const w = new Worker(new URL('./lib/analise-worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data }) => {
+        if (data.tipo === 'progresso') return aviso(data.texto);
+        w.terminate();
+        data.tipo === 'pronto' ? ok(data) : falha(new Error(`Falha na análise: ${data.texto}`));
+      };
+      w.onerror = (e) => { w.terminate(); falha(new Error('Não consegui carregar o analisador de acordes.')); };
+      w.postMessage({ amostras }, [amostras.buffer]);
+    });
+  }
+
+  // Letra: manda pedaços de 60s para o Groq (pelo nosso servidor)
+  async function transcreverLetra(audio, aviso) {
+    const PEDACO = 60;
+    const n = Math.ceil(audio.duration / PEDACO);
+    const segmentos = [], palavras = [];
+    for (let i = 0; i < n; i++) {
+      aviso(`Transcrevendo a letra… ${i + 1}/${n}`);
+      const inicio = i * PEDACO, fim = Math.min(audio.duration, inicio + PEDACO);
+      const wav = paraBase64(codificarWav(await reamostrar(audio, 16000, inicio, fim), 16000));
+      const r = await fetch('/api/letra', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: wav }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.erro || 'Falha na transcrição.');
+      d.segmentos.forEach((s) => segmentos.push({ ...s, inicio: s.inicio + inicio, fim: s.fim + inicio }));
+      d.palavras.forEach((p) => palavras.push({ ...p, inicio: p.inicio + inicio, fim: p.fim + inicio }));
+    }
+    aviso('Letra pronta ✓');
+    return { segmentos, palavras };
+  }
+
+  function mostrarFolha() {
+    const blocos = transporBlocos(folha.blocos, semitons);
+    $('folha-titulo').textContent = folha.titulo;
+    const tomAgora = transporAcorde(folha.tom.cifra, semitons);
+    $('folha-info').textContent = semitons
+      ? `Tom: ${tomAgora} (original: ${folha.tom.cifra}, ${folha.tom.extenso}) · ${folha.bpm} BPM`
+      : `Tom: ${folha.tom.cifra} (${folha.tom.extenso}) · ${folha.bpm} BPM`;
+    $('tom-atual').textContent = `Tom: ${tomAgora}`;
+    $('cifra-texto').innerHTML = blocos.map((b) => b.tipo === 'instrumental'
+      ? `\n<span class="rot">[${b.rotulo}]</span> <span class="ac">${esc(b.acordes.join('  '))}</span>\n`
+      : (b.acordes.trim() ? `<span class="ac">${esc(b.acordes)}</span>\n` : '') + esc(b.letra)
+    ).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    $('folha').hidden = false;
+  }
+
+  $('gerar').addEventListener('click', async () => {
+    if (!ultimoArquivo) return;
+    const btn = $('gerar');
+    btn.disabled = true;
+    const estado = { acordes: '', letra: '' };
+    const status = (txt, erro = false) => {
+      $('status-gerar').textContent = txt;
+      $('status-gerar').className = erro ? 'erro' : 'em-breve';
+    };
+    const atualizar = () => status([estado.acordes, estado.letra].filter(Boolean).join(' · '));
+    try {
+      status('Lendo o arquivo…');
+      const audio = await decodificar(ultimoArquivo).catch(() => {
+        throw new Error('Não consegui ler esse arquivo. Tente MP3, M4A ou WAV.');
+      });
+      if (audio.duration > 600) throw new Error('Arquivo longo demais (máximo 10 minutos).');
+
+      let avisoLetra = '';
+      const [analise, letra] = await Promise.all([
+        analisarAcordes(audio, (t) => { estado.acordes = t; atualizar(); }),
+        transcreverLetra(audio, (t) => { estado.letra = t; atualizar(); }).catch((e) => {
+          avisoLetra = e.message;
+          return { segmentos: [], palavras: [] };
+        }),
+      ]);
+
+      const acordes = agruparAcordes(analise.batidas, analise.acordes);
+      const linhas = prepararLinhas(limparLetra(letra.segmentos), letra.palavras, 34);
+      const artista = $('artista').value.trim(), musica = $('musica').value.trim();
+      folha = {
+        blocos: montarCifra(acordes, linhas),
+        tom: nomeTom(analise.tom, analise.escala),
+        bpm: analise.bpm,
+        titulo: artista && musica ? `${musica} — ${artista}` : ultimoArquivo.name.replace(/\.[^.]+$/, ''),
+      };
+      semitons = 0;
+      mostrarFolha();
+      status(avisoLetra ? `Cifra sem letra: ${avisoLetra}` : '✓ Cifra gerada', !!avisoLetra);
+      $('folha').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      status(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('tom-menos').addEventListener('click', () => { semitons--; mostrarFolha(); });
+  $('tom-mais').addEventListener('click', () => { semitons++; mostrarFolha(); });
+
+  $('pdf').addEventListener('click', () => {
+    // O nome sugerido do PDF vem do título da página
+    const antes = document.title;
+    const tom = transporAcorde(folha.tom.cifra, semitons);
+    document.title = `${folha.titulo} (tom ${tom})`;
+    window.addEventListener('afterprint', () => { document.title = antes; }, { once: true });
+    window.print();
   });
 </script>
 </body>

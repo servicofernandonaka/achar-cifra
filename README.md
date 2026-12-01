@@ -7,8 +7,8 @@ e, se não existir, gera uma cifra com letra e tom.
 
 - [x] **1a.** Link do YouTube → identifica artista/música → link da cifra no Cifra Club
 - [x] **1b.** Gravação pelo microfone (12s) e envio de arquivo → reconhecimento pela AudD → link da cifra
-- [ ] **2.** Gerar cifra a partir do áudio (separar voz, transcrever letra, detectar acordes e tom)
-- [ ] **3.** PDF, histórico, transposição de tom
+- [x] **2.** Gerar cifra a partir de arquivo: acordes/tom/BPM no aparelho (Essentia.js), letra pelo Groq (Whisper), acordes encaixados nas palavras, transposição e PDF
+- [ ] **3.** Histórico, instalar como app, compartilhar direto do YouTube
 
 ## Estrutura
 
@@ -18,11 +18,16 @@ e, se não existir, gera uma cifra com letra e tom.
 - `api/identificar.js`: manda um trecho de 15s (WAV mono 16 kHz) para a AudD reconhecer a música
 - `lib/texto.js`: limpeza de títulos e geração dos endereços
 - `lib/wav.js`: conversão do áudio para WAV no navegador
+- `api/letra.js`: transcreve a letra (60s por vez) com o Whisper do Groq
+- `lib/analise-worker.js`: tom, BPM e acordes por batida, no navegador (Essentia.js, licença AGPL)
+- `lib/cifra.js`: junta acordes e letra, transpõe e formata a cifra
 
 ## Rodar
 
 Hospedado na Vercel (importar o repositório do GitHub).
 
-Variável de ambiente na Vercel: `AUDD_TOKEN` = chave da API da AudD (dashboard.audd.io).
+Variáveis de ambiente na Vercel:
+- `AUDD_TOKEN`: chave da API da AudD (dashboard.audd.io)
+- `GROQ_API_KEY`: chave da API do Groq (console.groq.com)
 
 Testes: `npm test`
