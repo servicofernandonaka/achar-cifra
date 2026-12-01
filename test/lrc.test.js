@@ -73,3 +73,20 @@ test('desloca e corta o que fica fora da gravação', () => {
   const r = deslocarLinhas(letra, -20, 30);
   assert.deepEqual(r.map((l) => l.inicio), [10, 14]);
 });
+
+import { lerPalpite, conferirLetra } from '../lib/lrc.js';
+
+test('lê o palpite do modelo de linguagem', () => {
+  assert.deepEqual(lerPalpite('{"artista":"Fulano","musica":"Canção do Barco","confianca":0.9}'),
+    { artista: 'Fulano', musica: 'Canção do Barco', confianca: 0.9 });
+  assert.deepEqual(lerPalpite('Claro! ```json\n{"artist":"X","title":"Y"}\n```').musica, 'Y');
+  assert.equal(lerPalpite('{"artista":"","musica":""}'), null);
+  assert.equal(lerPalpite('não sei'), null);
+});
+
+test('confere o palpite comparando frases com a letra (texto fictício)', () => {
+  const letra = '[00:10.00] o barco azul passou na beira do rio\n[00:14.00] e a gente ficou olhando a tarde inteira\n[00:30.00] vem comigo dançar na praça da cidade';
+  const transcrito = ['o barco azul passou na beira do rio', 'a gente ficou olhando a tarde inteira', 'palavras que não estão na letra aqui'];
+  assert.equal(conferirLetra(transcrito, letra), 2);
+  assert.equal(conferirLetra(['nada a ver com isso tudo'], letra), 0);
+});

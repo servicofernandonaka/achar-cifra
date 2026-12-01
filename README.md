@@ -18,7 +18,8 @@ e, se não existir, gera uma cifra com letra e tom.
 - `index.html`: a página
 - `api/youtube.js`: pega título do vídeo pelo oEmbed do YouTube (sem baixar o vídeo)
 - `api/cifra.js`: monta o endereço no Cifra Club e testa se existe
-- `api/identificar.js`: manda um trecho de 15s (WAV mono 16 kHz) para a AudD reconhecer a música
+- `api/identificar.js`: manda um trecho de 12s (WAV mono 16 kHz, volume normalizado) para a AudD reconhecer a música
+- `api/identificar-letra.js`: plano C — com frases transcritas do trecho cantado, um modelo de linguagem (Groq, ou Gemini) dá um palpite da música, conferido contra a letra no LRCLIB
 - `lib/texto.js`: limpeza de títulos, geração dos endereços e leitura de links compartilhados
 - `manifest.webmanifest`, `sw.js`, `icones/`: instalação como app e destino de compartilhamento
 - `lib/wav.js`: conversão do áudio para WAV no navegador

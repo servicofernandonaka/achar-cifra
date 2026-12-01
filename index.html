@@ -809,20 +809,58 @@
   const botoesAudio = ['gravar', 'escolher', 'gravar-inteira', 'gravar-aba'];
   const travarBotoes = (sim, exceto) => botoesAudio.forEach((id) => { if (id !== exceto) $(id).disabled = sim; });
 
+  // Plano C: transcreve um trecho cantado e pergunta qual música tem essa letra (conferindo no banco de letras)
+  async function reconhecerPelaLetra(blob) {
+    statusAudio('Não reconheci pelo som. Tentando pela letra…');
+    const audio = await decodificar(blob);
+    const T = Math.min(30, audio.duration);
+    const ini = audio.duration > 40 ? Math.min(audio.duration - T, audio.duration * 0.3) : 0;
+    const t = await transcreverTrecho(audio, ini, ini + T, () => {});
+    const frases = limparLetra(t.segmentos).map((s) => s.texto);
+    const r = await fetch('/api/identificar-letra', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ frases }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(d.erro || 'Não reconheci pela letra.'), { status: r.status });
+    return d;
+  }
+
   async function identificarAudio(blob, usarTudo) {
     travarBotoes(true);
     try {
       statusAudio('Reconhecendo a música…');
-      let d;
+      let d, pelaLetra = false;
       try {
-        d = await reconhecer(blob, usarTudo, 0.3);
+        try {
+          d = await reconhecer(blob, usarTudo, 0.3);
+        } catch (e) {
+          // Não reconheceu (ou som ruim): tenta outro trecho da música
+          if (usarTudo || !(e.status === 404 || e.status === 422)) throw e;
+          statusAudio('Tentando outro trecho da música…');
+          d = await reconhecer(blob, false, 0.6);
+        }
       } catch (e) {
-        // Não reconheceu (ou som ruim): tenta outro trecho da música
-        if (usarTudo || !(e.status === 404 || e.status === 422)) throw e;
-        statusAudio('Tentando outro trecho da música…');
-        d = await reconhecer(blob, false, 0.6);
+        if (!(e.status === 404 || e.status === 422)) throw e;
+        // Plano C: reconhecer pela letra cantada
+        d = await reconhecerPelaLetra(blob).catch(() => { throw e; });
+        pelaLetra = true;
       }
-      statusAudio(`✓ ${d.artista} — ${d.musica}. Se o nome estiver errado (ex.: um remix), corrija nos campos abaixo antes de gerar a cifra.`);
+      if (pelaLetra && !d.confirmado) {
+        // Palpite não confirmado: preenche os campos, mas deixa a pessoa conferir
+        statusAudio(`Pela letra, talvez seja: ${d.artista} — ${d.musica}. Confira o nome nos campos abaixo antes de gerar a cifra.`);
+        $('titulo-video').textContent = 'Talvez seja esta (confira):';
+        $('artista').value = d.artista;
+        $('musica').value = d.musica;
+        $('resultado').innerHTML = '';
+        $('confirmar').hidden = false;
+        $('confirmar').scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+      statusAudio(pelaLetra
+        ? `✓ Reconhecida pela letra: ${d.artista} — ${d.musica}. Se o nome estiver errado, corrija nos campos abaixo.`
+        : `✓ ${d.artista} — ${d.musica}. Se o nome estiver errado (ex.: um remix), corrija nos campos abaixo antes de gerar a cifra.`);
       $('titulo-video').textContent = 'Música reconhecida:';
       $('artista').value = d.artista;
       $('musica').value = d.musica;
