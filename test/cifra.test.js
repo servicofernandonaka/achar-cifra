@@ -193,3 +193,10 @@ test('sétimas e baixo: grafia, transposição e tom', () => {
   assert.equal(acordeDoTom('Dm7', 'A', 'minor'), true);
   assert.equal(ajustarAoTom('E7', 'A', 'minor'), 'E7');
 });
+
+test('não escreve o mesmo acorde duas vezes seguidas na linha', () => {
+  // Em entra e logo volta C na mesma palavra: não pode sair "C   C"
+  const acordes = [{ inicio: 0, acorde: 'C' }, { inicio: 2, acorde: 'Em' }, { inicio: 2.2, acorde: 'C' }];
+  const linhas = [{ inicio: 0, fim: 4, texto: 'aaaa bbbb', palavras: [{ inicio: 0 }, { inicio: 2 }] }];
+  assert.equal(cifraEmTexto(montarCifra(acordes, linhas)), 'C\naaaa bbbb');
+});
