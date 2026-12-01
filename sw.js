@@ -1,7 +1,7 @@
 // Service worker: permite instalar o app e abrir mais rápido.
 // Estratégia "rede primeiro": sempre tenta a versão mais nova; sem internet, usa a cópia guardada.
 // As chamadas ao servidor (/api/) nunca são guardadas.
-const CACHE = 'achar-cifra-v1';
+const CACHE = 'achar-cifra-v2';
 const BASE = ['/', '/index.html', '/manifest.webmanifest', '/lib/wav.js', '/lib/cifra.js', '/lib/acordes.js', '/lib/lrc.js', '/lib/analise-worker.js', '/icones/icone-192.png'];
 
 self.addEventListener('install', (e) => {
