@@ -137,6 +137,7 @@
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
     bemolParaTom, linhasInstrumentais,
   } from './lib/cifra.js';
+  import { reconhecerAcordes } from './lib/acordes.js';
 
   const $ = (id) => document.getElementById(id);
 
@@ -435,7 +436,8 @@
         })),
       ]);
 
-      const acordes = agruparAcordes(analise.batidas, analise.acordes, 2, { nota: analise.tom, escala: analise.escala });
+      const porBatida = reconhecerAcordes(analise.cromas, analise.baixos, analise.tom, analise.escala);
+      const acordes = agruparAcordes(analise.batidas, porBatida, 2, { nota: analise.tom, escala: analise.escala });
       const linhas = prepararLinhas(limparLetra(letra.segmentos), letra.palavras, 34);
       if (!linhas.length && !avisoLetra) avisoLetra = 'a transcrição não encontrou letra cantada.';
       folha = {

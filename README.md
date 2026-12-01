@@ -21,7 +21,8 @@ e, se não existir, gera uma cifra com letra e tom.
 - `api/letra-sincronizada.js`: busca a letra já sincronizada no LRCLIB (grátis, sem chave), usada primeiro
 - `lib/lrc.js`: leitura do formato LRC e escolha da versão com duração parecida
 - `api/letra.js`: (plano B) transcreve a letra (60s por vez) com o Gemini, ou com o Groq se configurado
-- `lib/analise-worker.js`: tom, BPM e acordes por batida, no navegador (Essentia.js, licença AGPL)
+- `lib/analise-worker.js`: tom, BPM e perfil de notas (agudo e grave) por batida, no navegador (Essentia.js, licença AGPL)
+- `lib/acordes.js`: reconhecedor de acordes próprio (maior, menor, 7, 7M, m7 e baixo invertido), com preferência pelo tom e suavização das trocas
 - `lib/cifra.js`: junta acordes e letra, transpõe e formata a cifra
 
 ## Rodar

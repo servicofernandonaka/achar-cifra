@@ -182,3 +182,14 @@ test('Lá menor usa grafia comum (Bb) e acorde fora do tom precisa durar mais', 
     ['Am', 'F', 'Bb']   // A#m (3 batidas, fora do tom) cai; Bb (4 batidas) fica
   );
 });
+
+test('sétimas e baixo: grafia, transposição e tom', () => {
+  assert.equal(normalizarAcorde('A#7', bemolParaTom('A', 'minor')), 'Bb7');
+  assert.equal(normalizarAcorde('E7/G#', bemolParaTom('A', 'minor')), 'E7/G#');
+  assert.equal(transporAcorde('E7/G#', 1, true), 'F7/A');
+  assert.equal(transporAcorde('Am/C', 2), 'Bm/D');
+  assert.equal(transporAcorde('F7M', -1), 'E7M');
+  assert.equal(acordeDoTom('E7/G#', 'A', 'minor'), true);
+  assert.equal(acordeDoTom('Dm7', 'A', 'minor'), true);
+  assert.equal(ajustarAoTom('E7', 'A', 'minor'), 'E7');
+});
