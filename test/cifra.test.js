@@ -167,3 +167,18 @@ test('não repete acorde que continua soando; pausa curta sem rótulo', () => {
     'linha quatro',
   ].join('\n'));
 });
+
+import { acordeDoTom } from '../lib/cifra.js';
+
+test('Lá menor usa grafia comum (Bb) e acorde fora do tom precisa durar mais', () => {
+  assert.equal(bemolParaTom('A', 'minor'), undefined);
+  assert.equal(normalizarAcorde('A#', bemolParaTom('A', 'minor')), 'Bb');
+  assert.equal(acordeDoTom('A#m', 'A', 'minor'), false);
+  assert.equal(acordeDoTom('Dm', 'A', 'minor'), true);
+  const b = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const a = ['Am', 'Am', 'Am', 'A#m', 'A#m', 'A#m', 'F', 'F', 'A#', 'A#', 'A#', 'A#'];
+  assert.deepEqual(
+    agruparAcordes(b, a, 2, { nota: 'A', escala: 'minor' }).map((t) => t.acorde),
+    ['Am', 'F', 'Bb']   // A#m (3 batidas, fora do tom) cai; Bb (4 batidas) fica
+  );
+});
