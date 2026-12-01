@@ -51,6 +51,9 @@
     .erro { color: var(--destaque); }
     [hidden] { display: none !important; }
     h2 { font-size: 1.25rem; margin: 0; }
+    #folha-titulo { outline: none; border-bottom: 1px dashed transparent; }
+    #folha-titulo:focus { border-bottom-color: var(--destaque); }
+    .dica-titulo { font-size: .8rem; margin: 2px 0 6px; }
     .ferramentas { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 14px 0; }
     .ferramentas button { margin: 0; }
     #tom-atual { font-weight: 700; text-align: center; min-width: 5.5em; }
@@ -125,7 +128,8 @@
   </section>
 
   <section class="cartao" id="folha" hidden>
-    <h2 id="folha-titulo"></h2>
+    <h2 id="folha-titulo" contenteditable="true" spellcheck="false" title="Toque para corrigir o título"></h2>
+    <p class="em-breve nao-imprimir dica-titulo">✎ Toque no título para corrigir o nome.</p>
     <p class="em-breve" id="folha-info"></p>
     <div class="ferramentas nao-imprimir">
       <button type="button" class="secundario" id="tom-menos">− ½ tom</button>
@@ -272,7 +276,7 @@
         statusAudio('Tentando outro trecho da música…');
         d = await reconhecer(blob, false, 0.6);
       }
-      statusAudio(`✓ ${d.artista} — ${d.musica}`);
+      statusAudio(`✓ ${d.artista} — ${d.musica}. Se o nome estiver errado (ex.: um remix), corrija nos campos abaixo antes de gerar a cifra.`);
       $('titulo-video').textContent = 'Música reconhecida:';
       $('artista').value = d.artista;
       $('musica').value = d.musica;
@@ -631,13 +635,17 @@
     }
   });
 
+  // Título editável: o que a pessoa digitar vale para a tela e para o nome do PDF
+  $('folha-titulo').addEventListener('input', () => { if (folha) folha.titulo = $('folha-titulo').textContent.trim() || folha.titulo; });
+  $('folha-titulo').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+
   $('tom-menos').addEventListener('click', () => { semitons--; mostrarFolha(); });
   $('tom-mais').addEventListener('click', () => { semitons++; mostrarFolha(); });
 
   $('pdf').addEventListener('click', () => {
     // O nome sugerido do PDF vem do título da página
     const antes = document.title;
-    const tom = transporAcorde(folha.tom.cifra, semitons);
+    const tom = transporAcorde(folha.tom.cifra, semitons, bemolParaTom(folha.nota, folha.escala, semitons));
     document.title = `${folha.titulo} (tom ${tom})`;
     window.addEventListener('afterprint', () => { document.title = antes; }, { once: true });
     window.print();
