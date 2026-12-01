@@ -78,7 +78,9 @@ import { lerPalpite, conferirLetra } from '../lib/lrc.js';
 
 test('lê o palpite do modelo de linguagem', () => {
   assert.deepEqual(lerPalpite('{"artista":"Fulano","musica":"Canção do Barco","confianca":0.9}'),
-    { artista: 'Fulano', musica: 'Canção do Barco', confianca: 0.9 });
+    { artista: 'Fulano', musica: 'Canção do Barco', confianca: 0.9, alternativas: [] });
+  assert.deepEqual(lerPalpite('{"artista":"山田","musica":"青い舟","artista_alt":"Yamada","musica_alt":"Aoi Fune"}').alternativas,
+    [{ artista: 'Yamada', musica: 'Aoi Fune' }]);
   assert.deepEqual(lerPalpite('Claro! ```json\n{"artist":"X","title":"Y"}\n```').musica, 'Y');
   assert.equal(lerPalpite('{"artista":"","musica":""}'), null);
   assert.equal(lerPalpite('não sei'), null);
@@ -89,4 +91,23 @@ test('confere o palpite comparando frases com a letra (texto fictício)', () => 
   const transcrito = ['o barco azul passou na beira do rio', 'a gente ficou olhando a tarde inteira', 'palavras que não estão na letra aqui'];
   assert.equal(conferirLetra(transcrito, letra), 2);
   assert.equal(conferirLetra(['nada a ver com isso tudo'], letra), 0);
+});
+
+import { tokens } from '../lib/lrc.js';
+
+test('japonês: compara frases por pares de caracteres (texto fictício)', () => {
+  assert.deepEqual(tokens('あおい ふね'), ['あお', 'おい', 'ふね']);
+  assert.ok(tokens('青い舟が川を流れる').length >= 3);
+  // transcrição com pequenos erros ainda bate
+  assert.ok(semelhanca('あおいふねがかわをながれる', 'あおいふねが　かわを　ながれていく') >= 0.6);
+  assert.ok(semelhanca('あおいふねがかわをながれる', 'まちのひかりがきえていく') < 0.3);
+  // marcas de som (が/か) não atrapalham
+  assert.ok(semelhanca('ながれる ふねが', 'なかれる ふねか') >= 0.6);
+  const letra = '[00:10.00] あおいふねがかわをながれる\n[00:15.00] ゆうひがまちをそめていく';
+  assert.equal(conferirLetra(['あおいふねが かわを ながれる', 'ゆうひがまちをそめてく'], letra), 2);
+});
+
+test('latino continua igual', () => {
+  assert.ok(semelhanca('O barco azul passou!', 'o barco azul passou') > 0.9);
+  assert.deepEqual(tokens("Don't stop, já!"), ["don't", 'stop', 'ja']);
 });

@@ -10,6 +10,10 @@ export default async function handler(req, res) {
 
   const url = urlCifraClub(artista, musica);
   const busca = urlBuscaCifra(artista, musica);
+  // Nome que não vira endereço (ex.: só caracteres japoneses): não dá para montar o link direto
+  if (!slug(artista) || !slug(musica)) {
+    return res.status(200).json({ encontrada: false, url: null, busca });
+  }
 
   try {
     const r = await fetch(url, {

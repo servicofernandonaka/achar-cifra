@@ -2,14 +2,18 @@
 // Plano C do reconhecimento: quando a AudD não reconhece o áudio, a página transcreve um trecho
 // cantado e manda as frases para cá. Um modelo de linguagem dá um palpite de qual é a música,
 // e o palpite só é "confirmado" se várias frases baterem com a letra dela no LRCLIB.
-import { lerPalpite, conferirLetra } from '../lib/lrc.js';
+import { lerPalpite, conferirLetra, tokens } from '../lib/lrc.js';
 
 const PEDIDO = (frases) => `Estas frases foram transcritas automaticamente (podem ter erros) de um trecho cantado de uma música:
 
 ${frases.map((f) => `- ${f}`).join('\n')}
 
-Qual é a música? Responda APENAS com JSON no formato {"artista": "...", "musica": "...", "confianca": 0.0 a 1.0}.
-Use o nome original da música e do artista mais conhecido que a gravou. Se não souber, responda {"artista": "", "musica": "", "confianca": 0}.`;
+A letra pode estar em qualquer idioma (português, inglês, japonês, coreano, espanhol…).
+Qual é a música? Responda APENAS com JSON no formato
+{"artista": "...", "musica": "...", "artista_alt": "...", "musica_alt": "...", "confianca": 0.0 a 1.0}.
+"artista" e "musica": o nome original, na escrita original (ex.: em japonês, com kanji/kana).
+"artista_alt" e "musica_alt": o mesmo nome em letras latinas (romaji, romanização ou título em inglês), se existir; senão, repita.
+Use o artista mais conhecido que gravou a música. Se não souber, responda {"artista": "", "musica": "", "confianca": 0}.`;
 
 async function perguntarGroq(frases) {
   const modelos = [process.env.GROQ_MODELO_TEXTO, 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'].filter(Boolean);
@@ -47,17 +51,36 @@ async function perguntarGemini(frases) {
   return d.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
 }
 
-async function buscarLetras(artista, musica) {
-  const r = await fetch(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: musica, artist_name: artista })}`, {
+async function buscarLetras(params) {
+  const r = await fetch(`https://lrclib.net/api/search?${new URLSearchParams(params)}`, {
     headers: { 'User-Agent': 'achar-cifra (app pessoal)' },
     signal: AbortSignal.timeout(10000),
   });
   return r.ok ? r.json() : [];
 }
 
+// Procura a letra pelo nome original e pelos alternativos (ex.: japonês e romaji)
+async function candidatos(palpite) {
+  const nomes = [{ artista: palpite.artista, musica: palpite.musica }, ...palpite.alternativas];
+  const buscas = [];
+  for (const n of nomes) buscas.push({ track_name: n.musica, artist_name: n.artista });
+  for (const n of nomes) buscas.push({ track_name: n.musica });
+  const vistos = new Set(), lista = [];
+  for (const b of buscas) {
+    for (const r of (await buscarLetras(b).catch(() => [])).slice(0, 5)) {
+      if (vistos.has(r.id)) continue;
+      vistos.add(r.id);
+      lista.push(r);
+    }
+    if (lista.length >= 8) break;
+  }
+  return lista;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Use POST.' });
-  const frases = ((req.body && req.body.frases) || []).map((f) => String(f).trim()).filter((f) => f.split(/\s+/).length >= 3).slice(0, 15);
+  // Frase com pelo menos 3 palavras (ou 3 pares de caracteres, em japonês/chinês/coreano)
+  const frases = ((req.body && req.body.frases) || []).map((f) => String(f).trim()).filter((f) => tokens(f).length >= 3).slice(0, 15);
   if (frases.length < 2) return res.status(422).json({ erro: 'Não deu para ouvir letra suficiente para reconhecer a música.' });
 
   try {
@@ -68,13 +91,18 @@ export default async function handler(req, res) {
     if (!palpite) return res.status(404).json({ erro: 'Não consegui reconhecer a música pela letra.' });
 
     // Confere: a letra dessa música tem as frases que foram cantadas?
-    let melhor = 0;
-    for (const r of (await buscarLetras(palpite.artista, palpite.musica)).slice(0, 5)) {
-      melhor = Math.max(melhor, conferirLetra(frases, r.plainLyrics || r.syncedLyrics));
+    let melhor = 0, registro = null;
+    for (const r of await candidatos(palpite)) {
+      const n = conferirLetra(frases, r.plainLyrics || r.syncedLyrics);
+      if (n > melhor) { melhor = n; registro = r; }
     }
     const confirmado = melhor >= 2 || (melhor >= 1 && frases.length <= 3);
     console.log(`identificar-letra: ${melhor} de ${frases.length} frases conferem`);
-    return res.status(200).json({ artista: palpite.artista, musica: palpite.musica, confirmado, frasesConferidas: melhor });
+    // Confirmado: devolve o nome como está no banco de letras (assim a busca da letra depois acerta)
+    const nome = confirmado && registro && registro.trackName
+      ? { artista: registro.artistName || palpite.artista, musica: registro.trackName }
+      : { artista: palpite.artista, musica: palpite.musica };
+    return res.status(200).json({ ...nome, confirmado, frasesConferidas: melhor });
   } catch (e) {
     console.log('identificar-letra: falha', e && e.message);
     return res.status(502).json({ erro: 'Falha ao reconhecer pela letra.' });
