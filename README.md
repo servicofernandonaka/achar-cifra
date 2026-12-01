@@ -11,6 +11,7 @@ e, se não existir, gera uma cifra com letra e tom.
 - [x] **2b.** Gravar a música inteira: pelo microfone ou pelo áudio de outra aba do navegador (para vídeos do YouTube, sem baixar nada)
 - [x] **3.** Histórico (no aparelho), instalar como app (PWA) e receber links compartilhados do YouTube (Android)
 - [x] **4.** Editar a cifra; teclado fácil (desenho e som de cada acorde, inversões que mexem pouco a mão, tom fácil + Transpose, acordes simples); modo tocar com rolagem automática
+- [x] **5.** Tocar junto com a gravação (acorde aceso, velocidade, trecho A–B, contagem), metrônomo e treino de trocas
 
 ## Estrutura
 
@@ -28,6 +29,8 @@ e, se não existir, gera uma cifra com letra e tom.
 - `lib/acordes.js`: reconhecedor de acordes próprio (maior, menor, 7, 7M, m7 e baixo invertido), com preferência pelo tom e suavização das trocas
 - `lib/cifra.js`: junta acordes e letra, transpõe e formata a cifra
 - `lib/teclado.js`: notas de cada acorde no teclado, inversões com pouco movimento, tom mais fácil e acordes simples
+- `lib/metronomo.js`: metrônomo com agendamento preciso (Web Audio)
+- `lib/audios.js`: guarda no aparelho (IndexedDB) o áudio das últimas cifras, para o "tocar junto"
 
 ## Rodar
 

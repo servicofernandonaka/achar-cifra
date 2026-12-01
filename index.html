@@ -119,6 +119,31 @@
     #editor .ed-acoes { grid-row: span 2; display: flex; flex-direction: column; gap: 4px; }
     #editor .ed-acoes button { width: auto; margin: 0; padding: 4px 8px; background: none; color: var(--suave); border: 1px solid var(--borda); }
     #editor .ed-rotulo { font-size: .8rem; color: var(--suave); }
+    .painel { border: 1px solid var(--borda); border-radius: 12px; padding: 12px; margin: 0 0 12px; background: var(--fundo); }
+    .painel .titulo-painel { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .painel .titulo-painel strong { font-size: 1rem; }
+    .painel button { margin: 0; }
+    .painel .fechar { width: auto; padding: 4px 10px; background: none; color: var(--suave); border: 1px solid var(--borda); }
+    .tocador { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .tocador button { width: auto; padding: 10px 16px; font-size: 1.1rem; }
+    .tocador input[type=range] { width: 100%; padding: 0; accent-color: var(--destaque); }
+    #pj-tempo { font-variant-numeric: tabular-nums; font-size: .9rem; color: var(--suave); }
+    .painel select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); }
+    .ac.atual { background: var(--destaque) !important; color: #fff !important; padding: 0 2px; margin: 0 -2px; }
+    .bpm { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 6px; align-items: center; }
+    .bpm button { width: auto; padding: 8px 12px; }
+    .bpm strong { text-align: center; font-size: 1.3rem; }
+    .luzes { display: flex; justify-content: center; gap: 12px; margin: 12px 0; }
+    .luzes span { width: 18px; height: 18px; border-radius: 50%; background: var(--borda); transition: background .05s; }
+    .luzes span.acesa { background: var(--destaque); }
+    .luzes span.acesa.forte { background: var(--ok); }
+    #tr-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+    #tr-lista button { width: auto; padding: 8px 12px; font-size: .95rem; }
+    #tr-lista button.escolhida { outline: 2px solid var(--destaque); }
+    .par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+    .par .diagrama { cursor: default; opacity: .55; transition: opacity .1s, transform .1s; }
+    .par .diagrama.vez { opacity: 1; border-color: var(--destaque); transform: scale(1.02); }
+    .par .diagrama .conta { float: right; font-weight: 700; color: var(--destaque); }
     #palco { position: fixed; inset: 0; z-index: 20; background: var(--fundo); display: flex; flex-direction: column; }
     #palco .barra { display: flex; gap: 6px; padding: 8px; border-bottom: 1px solid var(--borda); background: var(--cartao); align-items: center; flex-wrap: wrap; }
     #palco .barra button { width: auto; margin: 0; padding: 8px 12px; }
@@ -211,6 +236,79 @@
       <button type="button" class="secundario" id="editar">✎ Editar</button>
       <button type="button" class="secundario" id="tocar">▶ Modo tocar</button>
     </div>
+    <div class="opcoes nao-imprimir">
+      <button type="button" class="secundario" id="abrir-junto">🎧 Tocar junto</button>
+      <button type="button" class="secundario" id="abrir-metronomo">⏱ Metrônomo</button>
+      <button type="button" class="secundario" id="abrir-treino">🔁 Treinar trocas</button>
+    </div>
+
+    <div id="junto" class="painel nao-imprimir" hidden>
+      <div class="titulo-painel"><strong>🎧 Tocar junto com a gravação</strong><button type="button" class="fechar" data-fechar="junto">Fechar</button></div>
+      <div class="tocador" id="pj-controles">
+        <button type="button" id="pj-play" aria-label="Tocar">▶</button>
+        <input type="range" id="pj-pos" min="0" max="100" step="0.1" value="0" aria-label="Posição na música">
+        <span id="pj-tempo">0:00</span>
+      </div>
+      <div class="opcoes">
+        <label class="chave">Velocidade
+          <select id="pj-vel">
+            <option value="0.5">50%</option><option value="0.6">60%</option><option value="0.75">75%</option>
+            <option value="0.9">90%</option><option value="1" selected>100%</option>
+          </select>
+        </label>
+        <label class="chave"><input type="checkbox" id="pj-contagem" checked> Contar 1-2-3-4 antes</label>
+      </div>
+      <div class="opcoes">
+        <button type="button" class="secundario" id="pj-a">A: início do trecho</button>
+        <button type="button" class="secundario" id="pj-b">B: fim do trecho</button>
+        <button type="button" class="secundario" id="pj-sem-trecho" hidden>Tocar tudo</button>
+      </div>
+      <p class="em-breve" id="pj-info" style="margin:0"></p>
+      <input type="file" id="pj-arquivo" accept="audio/*,video/*" hidden>
+    </div>
+
+    <div id="metronomo" class="painel nao-imprimir" hidden>
+      <div class="titulo-painel"><strong>⏱ Metrônomo</strong><button type="button" class="fechar" data-fechar="metronomo">Fechar</button></div>
+      <div class="bpm">
+        <button type="button" class="secundario" data-bpm="-5">−5</button>
+        <button type="button" class="secundario" data-bpm="-1">−1</button>
+        <strong id="mt-bpm">120 BPM</strong>
+        <button type="button" class="secundario" data-bpm="1">+1</button>
+        <button type="button" class="secundario" data-bpm="5">+5</button>
+      </div>
+      <div class="luzes" id="mt-luzes"></div>
+      <div class="opcoes">
+        <label class="chave">Tempos por compasso
+          <select id="mt-compasso"><option>2</option><option>3</option><option selected>4</option></select>
+        </label>
+        <button type="button" class="secundario" id="mt-musica">BPM da música</button>
+      </div>
+      <button type="button" id="mt-play">▶ Começar</button>
+    </div>
+
+    <div id="treino" class="painel nao-imprimir" hidden>
+      <div class="titulo-painel"><strong>🔁 Treinar trocas</strong><button type="button" class="fechar" data-fechar="treino">Fechar</button></div>
+      <p class="em-breve" style="margin:0 0 8px">Trocas mais frequentes nesta música. Escolha uma:</p>
+      <div id="tr-lista"></div>
+      <div id="tr-exercicio" hidden>
+        <div class="par" id="tr-par"></div>
+        <div class="bpm">
+          <button type="button" class="secundario" data-tr-bpm="-5">−5</button>
+          <button type="button" class="secundario" data-tr-bpm="-1">−1</button>
+          <strong id="tr-bpm">70 BPM</strong>
+          <button type="button" class="secundario" data-tr-bpm="1">+1</button>
+          <button type="button" class="secundario" data-tr-bpm="5">+5</button>
+        </div>
+        <div class="opcoes" style="margin-top:10px">
+          <label class="chave">Tempos em cada acorde
+            <select id="tr-tempos"><option>2</option><option selected>4</option><option>8</option></select>
+          </label>
+          <label class="chave"><input type="checkbox" id="tr-som" checked> Tocar o som do acorde</label>
+        </div>
+        <button type="button" id="tr-play">▶ Começar</button>
+      </div>
+    </div>
+
     <p class="dica nao-imprimir" id="tom-facil" hidden></p>
     <p class="dica nao-imprimir" id="aviso-transpose" hidden></p>
     <pre id="cifra-texto"></pre>
@@ -250,6 +348,7 @@
     <button type="button" class="secundario" id="pl-menor" aria-label="Letra menor">A−</button>
     <button type="button" class="secundario" id="pl-maior" aria-label="Letra maior">A+</button>
     <span class="esp"></span>
+    <button type="button" class="secundario" id="pl-junto" aria-label="Tocar a gravação" hidden>🎧</button>
     <button type="button" class="secundario" id="pl-lento" aria-label="Mais devagar">−</button>
     <span id="pl-vel"></span>
     <button type="button" class="secundario" id="pl-rapido" aria-label="Mais rápido">+</button>
@@ -263,11 +362,14 @@
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
     bemolParaTom, linhasInstrumentais, letraConfiavel, mapearAcordes, acordesEmOrdem,
+    temposEmOrdem, acordeNoTempo, trocasFrequentes,
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
   import { estimarDeslocamento, deslocarLinhas } from './lib/lrc.js';
   import { acharLinkYoutube } from './lib/texto.js';
   import { posicoesTeclado, simplificarAcorde, tomMaisFacil, nomeNota, ehPreta } from './lib/teclado.js';
+  import { Metronomo } from './lib/metronomo.js';
+  import { guardarAudio, lerAudio, apagarAudio, apagarTodosAudios } from './lib/audios.js';
 
   const $ = (id) => document.getElementById(id);
 
@@ -732,6 +834,8 @@
       $('aviso-transpose').hidden = true;
     }
     $('folha').hidden = false;
+    junto.atual = -1;
+    if (!$('treino').hidden) montarListaTrocas();
   }
 
   // ---------- Desenho do acorde + som ----------
@@ -793,15 +897,286 @@
     if (sug) { semitons = sug.semitons; mostrarFolha(); }
   });
 
+  // ---------- Painéis: tocar junto, metrônomo, treino ----------
+
+  const somCtx = () => {
+    ctxSom = ctxSom || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctxSom.state === 'suspended') ctxSom.resume();
+    return ctxSom;
+  };
+  const relogio = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  let audioDaFolha = null; // { id, blob } da cifra aberta
+
+  function fecharPaineis(exceto) {
+    for (const id of ['junto', 'metronomo', 'treino']) {
+      if (id === exceto) continue;
+      $(id).hidden = true;
+    }
+    if (exceto !== 'junto') pararJunto();
+    if (exceto !== 'metronomo') pararMetronomo();
+    if (exceto !== 'treino') pararTreino();
+  }
+  document.querySelectorAll('[data-fechar]').forEach((b) => b.addEventListener('click', () => fecharPaineis()));
+
+  // ----- Tocar junto -----
+  const junto = { audio: new Audio(), url: null, a: null, b: null, atual: -1, tempos: [], contando: false };
+  const metroContagem = new Metronomo(somCtx);
+  junto.audio.preservesPitch = true;
+  junto.audio.webkitPreservesPitch = true;
+
+  function marcarAtual(i) {
+    if (i === junto.atual) return;
+    junto.atual = i;
+    document.querySelectorAll('.ac.atual').forEach((e) => e.classList.remove('atual'));
+    if (i < 0) return;
+    const naPagina = $('cifra-texto').querySelector(`.ac[data-i="${i}"]`);
+    if (naPagina) {
+      naPagina.classList.add('atual');
+      const r = naPagina.getBoundingClientRect();
+      if ($('palco').hidden && (r.top < 80 || r.bottom > innerHeight - 80)) naPagina.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    const noPalco = $('pl-texto').querySelector(`.ac[data-i="${i}"]`);
+    if (noPalco) {
+      noPalco.classList.add('atual');
+      if (!$('palco').hidden) {
+        const cont = $('pl-rolagem');
+        const alvo = noPalco.offsetTop - cont.clientHeight * 0.35;
+        cont.scrollTo({ top: Math.max(0, alvo), behavior: 'smooth' });
+      }
+    }
+  }
+
+  function infoJunto(txt) { $('pj-info').innerHTML = txt; }
+
+  async function abrirJunto() {
+    fecharPaineis('junto');
+    $('junto').hidden = false;
+    junto.tempos = temposEmOrdem(folha.blocos);
+    const temTempos = junto.tempos.some((t) => t != null);
+    $('pj-controles').hidden = !temTempos;
+    if (!temTempos) {
+      return infoJunto('Esta cifra foi gerada antes desta função existir e não tem o tempo de cada acorde. Gere a cifra de novo a partir do áudio para usar o “Tocar junto”.');
+    }
+    let blob = audioDaFolha && audioDaFolha.id === folha.id ? audioDaFolha.blob : null;
+    if (!blob && folha.id) blob = await lerAudio(folha.id);
+    if (!blob) {
+      $('pj-controles').hidden = true;
+      return infoJunto('O áudio desta música não está guardado neste aparelho. <button type="button" class="secundario" id="pj-escolher" style="width:auto;margin-top:6px">📁 Escolher o arquivo da música</button>');
+    }
+    usarAudioJunto(blob);
+  }
+
+  function usarAudioJunto(blob) {
+    if (junto.url) URL.revokeObjectURL(junto.url);
+    junto.url = URL.createObjectURL(blob);
+    junto.audio.src = junto.url;
+    junto.a = junto.b = null;
+    $('pj-controles').hidden = false;
+    $('pj-sem-trecho').hidden = true;
+    $('pj-a').textContent = 'A: início do trecho';
+    $('pj-b').textContent = 'B: fim do trecho';
+    infoJunto('O acorde da vez fica aceso na cifra. Toque num acorde para ver como tocar.');
+    $('pl-junto').hidden = false;
+  }
+
+  $('pj-info').addEventListener('click', (e) => { if (e.target.id === 'pj-escolher') $('pj-arquivo').click(); });
+  $('pj-arquivo').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    audioDaFolha = { id: folha.id, blob: f };
+    if (folha.id) guardarAudio(folha.id, f);
+    usarAudioJunto(f);
+  });
+
+  function cicloJunto() {
+    const a = junto.audio;
+    if (junto.b != null && a.currentTime >= junto.b) a.currentTime = junto.a ?? 0;
+    marcarAtual(acordeNoTempo(junto.tempos, a.currentTime));
+    if (document.activeElement !== $('pj-pos')) $('pj-pos').value = a.currentTime;
+    $('pj-tempo').textContent = `${relogio(a.currentTime)} / ${relogio(a.duration || 0)}`;
+    if (!a.paused) requestAnimationFrame(cicloJunto);
+  }
+
+  junto.audio.addEventListener('loadedmetadata', () => { $('pj-pos').max = junto.audio.duration; cicloJunto(); });
+  junto.audio.addEventListener('play', () => { $('pj-play').textContent = '⏸'; $('pl-junto').textContent = '⏸'; requestAnimationFrame(cicloJunto); });
+  junto.audio.addEventListener('pause', () => { $('pj-play').textContent = '▶'; $('pl-junto').textContent = '🎧'; });
+  junto.audio.addEventListener('ended', () => { $('pj-play').textContent = '▶'; $('pl-junto').textContent = '🎧'; });
+
+  function tocarJunto() {
+    const a = junto.audio;
+    if (!a.src) return;
+    a.playbackRate = Number($('pj-vel').value);
+    if (junto.a != null && (a.currentTime < junto.a || (junto.b != null && a.currentTime >= junto.b))) a.currentTime = junto.a;
+    if (!$('pj-contagem').checked) return a.play();
+    // Contagem "1, 2, 3, 4" no andamento da música (já com a velocidade escolhida)
+    junto.contando = true;
+    $('pj-play').textContent = '…';
+    metroContagem.iniciar({
+      bpm: (folha.bpm || 100) * a.playbackRate, batidas: 4,
+      aoBater: (n) => infoJunto(`<b style="font-size:1.4rem">${n + 1}</b>`),
+      aoTerminar: () => { junto.contando = false; infoJunto('O acorde da vez fica aceso na cifra.'); a.play(); },
+    });
+  }
+
+  function pararJunto() {
+    metroContagem.parar();
+    junto.contando = false;
+    junto.audio.pause();
+  }
+
+  const alternarJunto = () => (junto.audio.paused && !junto.contando ? tocarJunto() : pararJunto());
+  $('pj-play').addEventListener('click', alternarJunto);
+  $('pl-junto').addEventListener('click', (e) => { e.stopPropagation(); pausarPalco(); alternarJunto(); });
+  $('pj-pos').addEventListener('input', (e) => { junto.audio.currentTime = Number(e.target.value); cicloJunto(); });
+  $('pj-vel').addEventListener('change', (e) => { junto.audio.playbackRate = Number(e.target.value); });
+  $('pj-a').addEventListener('click', () => {
+    junto.a = junto.audio.currentTime;
+    if (junto.b != null && junto.b <= junto.a) junto.b = null;
+    $('pj-a').textContent = `A: ${relogio(junto.a)}`;
+    $('pj-b').textContent = junto.b != null ? `B: ${relogio(junto.b)}` : 'B: fim do trecho';
+    $('pj-sem-trecho').hidden = false;
+  });
+  $('pj-b').addEventListener('click', () => {
+    const t = junto.audio.currentTime;
+    if (junto.a == null) junto.a = Math.max(0, t - 8);
+    if (t <= junto.a + 0.5) return infoJunto('Marque o fim (B) depois do início (A).');
+    junto.b = t;
+    junto.audio.currentTime = junto.a;
+    $('pj-a').textContent = `A: ${relogio(junto.a)}`;
+    $('pj-b').textContent = `B: ${relogio(junto.b)}`;
+    $('pj-sem-trecho').hidden = false;
+    infoJunto(`Repetindo o trecho de ${relogio(junto.a)} a ${relogio(junto.b)}.`);
+  });
+  $('pj-sem-trecho').addEventListener('click', () => {
+    junto.a = junto.b = null;
+    $('pj-a').textContent = 'A: início do trecho';
+    $('pj-b').textContent = 'B: fim do trecho';
+    $('pj-sem-trecho').hidden = true;
+    infoJunto('Tocando a música inteira.');
+  });
+  $('abrir-junto').addEventListener('click', abrirJunto);
+
+  // ----- Metrônomo -----
+  const metro = new Metronomo(somCtx);
+  const mt = { bpm: 100 };
+  function desenharLuzes() {
+    const n = Number($('mt-compasso').value);
+    $('mt-luzes').innerHTML = Array.from({ length: n }, () => '<span></span>').join('');
+  }
+  function mostrarBpm() { $('mt-bpm').textContent = `${mt.bpm} BPM`; }
+  function pararMetronomo() { metro.parar(); $('mt-play').textContent = '▶ Começar'; desenharLuzes(); }
+  function acenderLuz(n, compasso, cont) {
+    const luzes = cont.querySelectorAll('span');
+    luzes.forEach((l) => l.classList.remove('acesa', 'forte'));
+    const l = luzes[n % compasso];
+    if (l) { l.classList.add('acesa'); if (n % compasso === 0) l.classList.add('forte'); }
+  }
+  $('abrir-metronomo').addEventListener('click', () => {
+    fecharPaineis('metronomo');
+    $('metronomo').hidden = false;
+    mt.bpm = folha.bpm || 100;
+    mostrarBpm();
+    desenharLuzes();
+  });
+  $('metronomo').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bpm]');
+    if (!b) return;
+    mt.bpm = Math.min(240, Math.max(30, mt.bpm + Number(b.dataset.bpm)));
+    mostrarBpm();
+    metro.mudarBpm(mt.bpm);
+  });
+  $('mt-musica').addEventListener('click', () => { mt.bpm = folha.bpm || 100; mostrarBpm(); metro.mudarBpm(mt.bpm); });
+  $('mt-compasso').addEventListener('change', () => { const ia = metro.rodando; pararMetronomo(); if (ia) $('mt-play').click(); });
+  $('mt-play').addEventListener('click', () => {
+    if (metro.rodando) return pararMetronomo();
+    const compasso = Number($('mt-compasso').value);
+    desenharLuzes();
+    metro.iniciar({ bpm: mt.bpm, compasso, aoBater: (n) => acenderLuz(n, compasso, $('mt-luzes')) });
+    $('mt-play').textContent = '⏹ Parar';
+  });
+
+  // ----- Treinar trocas -----
+  const metroTreino = new Metronomo(somCtx);
+  const treino = { troca: null, posicoes: [], bpm: 70 };
+
+  function montarListaTrocas() {
+    const trocas = trocasFrequentes(acordesEmOrdem(blocosVisiveis()));
+    $('tr-lista').innerHTML = trocas.length
+      ? trocas.map((t, i) => `<button type="button" class="secundario" data-tr="${i}">${esc(t.de)} → ${esc(t.para)} <small>(${t.vezes}×)</small></button>`).join('')
+      : '<p class="em-breve">Esta cifra não tem trocas de acorde.</p>';
+    treino.trocas = trocas;
+    $('tr-exercicio').hidden = true;
+    pararTreino();
+  }
+
+  function desenharPar(vez = -1, conta = '') {
+    $('tr-par').innerHTML = treino.posicoes.slice(0, 2).map((p, i) =>
+      `<div class="diagrama${i === vez ? ' vez' : ''}"><strong>${esc(p.acorde)}<span class="conta">${i === vez ? conta : ''}</span></strong>${tecladoSVG(p.direita, p.esquerda)}<small>${nomes(p.direita)} · baixo ${nomeBaixo(p)}</small></div>`
+    ).join('');
+  }
+
+  function pararTreino() {
+    metroTreino.parar();
+    $('tr-play').textContent = '▶ Começar';
+    if (treino.posicoes.length) desenharPar();
+  }
+
+  $('abrir-treino').addEventListener('click', () => {
+    fecharPaineis('treino');
+    $('treino').hidden = false;
+    treino.bpm = Math.max(40, Math.round((folha.bpm || 100) * 0.6));
+    $('tr-bpm').textContent = `${treino.bpm} BPM`;
+    montarListaTrocas();
+  });
+
+  $('tr-lista').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tr]');
+    if (!b) return;
+    $('tr-lista').querySelectorAll('button').forEach((x) => x.classList.toggle('escolhida', x === b));
+    const t = treino.trocas[Number(b.dataset.tr)];
+    // Posições pensadas para ir e voltar mexendo pouco a mão
+    treino.posicoes = posicoesTeclado([t.de, t.para, t.de, t.para]).slice(0, 2);
+    $('tr-exercicio').hidden = false;
+    pararTreino();
+  });
+
+  $('treino').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tr-bpm]');
+    if (!b) return;
+    treino.bpm = Math.min(200, Math.max(30, treino.bpm + Number(b.dataset.trBpm)));
+    $('tr-bpm').textContent = `${treino.bpm} BPM`;
+    metroTreino.mudarBpm(treino.bpm);
+  });
+
+  $('tr-play').addEventListener('click', () => {
+    if (metroTreino.rodando) return pararTreino();
+    const porAcorde = Number($('tr-tempos').value);
+    // Primeiro um compasso de contagem, depois alterna os dois acordes
+    metroTreino.iniciar({
+      bpm: treino.bpm, compasso: porAcorde,
+      aoBater: (n) => {
+        if (n < porAcorde) return desenharPar(0, `prepare… ${porAcorde - n}`);
+        const k = n - porAcorde;
+        const vez = Math.floor(k / porAcorde) % 2;
+        const tempo = (k % porAcorde) + 1;
+        desenharPar(vez, String(tempo));
+        if (tempo === 1 && $('tr-som').checked) tocarAcorde(treino.posicoes[vez]);
+      },
+    });
+    $('tr-play').textContent = '⏹ Parar';
+  });
+
   // ---------- Editar a cifra ----------
 
-  function linhaEditor(b) {
+  function linhaEditor(b, k) {
+    const dk = k != null ? ` data-k="${k}"` : '';
     const acoes = `<div class="ed-acoes"><button type="button" data-ed="mais" title="Nova linha abaixo">＋</button><button type="button" data-ed="apagar" title="Apagar linha">🗑</button></div>`;
     if (b.tipo === 'instrumental') {
-      return `<div class="ed-bloco" data-tipo="instrumental"><input class="ed-inst" value="${esc(b.acordes.join('  '))}" placeholder="Acordes (ex.: Am  F  C  G)" aria-label="Acordes do trecho instrumental">${acoes}
+      return `<div class="ed-bloco" data-tipo="instrumental"${dk}><input class="ed-inst" value="${esc(b.acordes.join('  '))}" placeholder="Acordes (ex.: Am  F  C  G)" aria-label="Acordes do trecho instrumental">${acoes}
         <input class="ed-rot" value="${esc(b.rotulo || '')}" placeholder="Nome do trecho (Intro, Solo…)" aria-label="Nome do trecho"></div>`;
     }
-    return `<div class="ed-bloco" data-tipo="verso"><input class="ed-ac" value="${esc(b.acordes)}" placeholder="Acordes" aria-label="Acordes">${acoes}
+    return `<div class="ed-bloco" data-tipo="verso"${dk}><input class="ed-ac" value="${esc(b.acordes)}" placeholder="Acordes" aria-label="Acordes">${acoes}
       <input class="ed-letra" value="${esc(b.letra)}" placeholder="Letra" aria-label="Letra"></div>`;
   }
 
@@ -818,7 +1193,7 @@
     simples = false;
     $('simples').checked = false;
     const blocos = transporBlocos(folha.blocos, semitons, bemolAtual());
-    $('editor').innerHTML = blocos.map(linhaEditor).join('');
+    $('editor').innerHTML = blocos.map((b, k) => linhaEditor(b, k)).join('');
     editarCifra(true);
   });
 
@@ -839,7 +1214,15 @@
     const blocos = [...$('editor').querySelectorAll('.ed-bloco')].map((el) => (el.dataset.tipo === 'instrumental'
       ? { tipo: 'instrumental', rotulo: el.querySelector('.ed-rot').value.trim(), acordes: el.querySelector('.ed-inst').value.trim().split(/\s+/).filter(Boolean) }
       : { tipo: 'verso', acordes: el.querySelector('.ed-ac').value.replace(/\s+$/, ''), letra: el.querySelector('.ed-letra').value.replace(/\s+$/, '') }
-    )).filter((b) => (b.tipo === 'instrumental' ? b.acordes.length : b.acordes.trim() || b.letra.trim()));
+    )).map((b, i, lista) => {
+      // Mantém o tempo dos acordes (para o "tocar junto") quando a linha tem a mesma quantidade de acordes
+      const el = $('editor').querySelectorAll('.ed-bloco')[i];
+      const orig = el.dataset.k != null ? folha.blocos[Number(el.dataset.k)] : null;
+      if (!orig || orig.tipo !== b.tipo) return b;
+      const n = b.tipo === 'instrumental' ? b.acordes.length : (b.acordes.match(/\S+/g) || []).length;
+      const extra = orig.inicio != null ? { inicio: orig.inicio } : {};
+      return Array.isArray(orig.tempos) && orig.tempos.length === n ? { ...b, ...extra, tempos: orig.tempos } : { ...b, ...extra };
+    }).filter((b) => (b.tipo === 'instrumental' ? b.acordes.length : b.acordes.trim() || b.letra.trim()));
     // Guarda no tom original (a edição foi feita no tom da tela)
     folha.blocos = transporBlocos(blocos, -semitons, bemolParaTom(folha.nota, folha.escala));
     folha.editada = true;
@@ -900,6 +1283,8 @@
   $('tocar').addEventListener('click', () => {
     $('pl-texto').innerHTML = htmlCifra(blocosVisiveis());
     $('palco').hidden = false;
+    $('pl-junto').hidden = !junto.audio.src;
+    junto.atual = -1;
     $('pl-rolagem').scrollTop = 0;
     document.body.style.overflow = 'hidden';
     atualizarPalco();
@@ -917,7 +1302,7 @@
   }
 
   $('pl-sair').addEventListener('click', sairPalco);
-  $('pl-play').addEventListener('click', () => (palco.tocando ? pausarPalco() : tocarPalco()));
+  $('pl-play').addEventListener('click', () => { pararJunto(); palco.tocando ? pausarPalco() : tocarPalco(); });
   $('pl-maior').addEventListener('click', () => { palco.fonte = Math.min(40, palco.fonte + 2); atualizarPalco(); calcularBase(); guardarPrefs(); });
   $('pl-menor').addEventListener('click', () => { palco.fonte = Math.max(14, palco.fonte - 2); atualizarPalco(); calcularBase(); guardarPrefs(); });
   $('pl-rapido').addEventListener('click', () => { palco.velocidade = Math.min(3, Math.round((palco.velocidade + 0.1) * 10) / 10); atualizarPalco(); guardarPrefs(); });
@@ -925,6 +1310,7 @@
   // Tocar num acorde mostra o desenho; tocar em outro lugar pausa/continua
   $('pl-rolagem').addEventListener('click', (e) => {
     if (e.target.closest('[data-i]')) return cliqueAcorde(e);
+    if (!junto.audio.paused) return; // com a gravação tocando, a cifra acompanha a música
     palco.tocando ? pausarPalco() : tocarPalco();
   });
   document.addEventListener('keydown', (e) => {
@@ -1029,6 +1415,9 @@
       semitons = 0;
       editarCifra(false);
       folha.id = salvarNoHistorico({ tipo: 'cifra', titulo: folha.titulo, folha });
+      audioDaFolha = { id: folha.id, blob: ultimoArquivo };
+      guardarAudio(folha.id, ultimoArquivo);
+      fecharPaineis();
       mostrarFolha();
       clearInterval(cronometro);
       const detalhe = `acordes ${tempos.acordes}, letra ${tempos.letra}${fonteLetra ? ` (${fonteLetra})` : ''}`;
@@ -1101,6 +1490,7 @@
   $('lista-historico').addEventListener('click', (e) => {
     const apagar = e.target.closest('[data-apagar]');
     if (apagar) {
+      apagarAudio(apagar.dataset.apagar);
       gravarHistorico(lerHistorico().filter((x) => x.id !== apagar.dataset.apagar));
       return mostrarHistorico();
     }
@@ -1112,12 +1502,13 @@
     folha = { ...item.folha, id: item.id };
     semitons = 0;
     editarCifra(false);
+    fecharPaineis();
     mostrarFolha();
     $('folha').scrollIntoView({ behavior: 'smooth' });
   });
 
   $('limpar-historico').addEventListener('click', () => {
-    if (confirm('Apagar todo o histórico deste aparelho?')) { gravarHistorico([]); mostrarHistorico(); }
+    if (confirm('Apagar todo o histórico deste aparelho?')) { gravarHistorico([]); apagarTodosAudios(); mostrarHistorico(); }
   });
 
   mostrarHistorico();

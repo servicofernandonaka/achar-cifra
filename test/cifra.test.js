@@ -251,3 +251,29 @@ test('mapeia acordes mantendo colunas e lista em ordem', () => {
   assert.equal(simples[1].acordes, 'Am     E');
   assert.deepEqual(acordesEmOrdem(blocos), ['F7M', 'G', 'Am7', 'E7/G#']);
 });
+
+import { temposEmOrdem, acordeNoTempo, trocasFrequentes } from '../lib/cifra.js';
+
+test('guarda o tempo de cada acorde para o "tocar junto"', () => {
+  const acordes = [{ inicio: 0, acorde: 'C' }, { inicio: 4, acorde: 'G' }, { inicio: 6.1, acorde: 'Am' }, { inicio: 8, acorde: 'F' }];
+  const linhas = [
+    { inicio: 4, fim: 7.5, texto: 'aaaa bbbb cccc dddd', palavras: [4, 5, 6, 7].map((inicio) => ({ inicio })) },
+    { inicio: 8, fim: 10, texto: 'eeee ffff' },
+  ];
+  const blocos = montarCifra(acordes, linhas);
+  assert.deepEqual(acordesEmOrdem(blocos), ['C', 'G', 'Am', 'F']);
+  assert.deepEqual(temposEmOrdem(blocos), [0, 4, 6.1, 8]);
+  assert.equal(acordeNoTempo(temposEmOrdem(blocos), 6.5), 2);
+  assert.equal(acordeNoTempo(temposEmOrdem(blocos), -1), -1);
+  // transpor não perde os tempos
+  assert.deepEqual(temposEmOrdem(transporBlocos(blocos, 2)), [0, 4, 6.1, 8]);
+  // linha editada com outra quantidade de acordes: tempos dela viram null
+  const editado = blocos.map((b, i) => (i === 1 ? { ...b, acordes: 'G  Em  Am' } : b));
+  assert.deepEqual(temposEmOrdem(editado), [0, null, null, null, 8]);
+});
+
+test('trocas mais frequentes', () => {
+  const t = trocasFrequentes(['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F']);
+  assert.deepEqual(t[0], { de: 'Am', para: 'F', vezes: 3 });
+  assert.equal(t.length, 4);
+});
