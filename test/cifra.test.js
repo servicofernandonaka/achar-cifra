@@ -218,3 +218,26 @@ test('descarta alucinações do Whisper: contagem, baixa confiança e repetiçã
   assert.equal(letraConfiavel(bons, limparLetra(bons)), true);
   assert.equal(letraConfiavel([], []), true);
 });
+
+import { largura } from '../lib/cifra.js';
+
+test('japonês: acordes distribuídos na linha sem espaços e com largura dupla', () => {
+  assert.equal(largura('あいう'), 6);
+  assert.equal(largura('abc'), 3);
+  const acordes = [{ inicio: 0, acorde: 'D' }, { inicio: 5, acorde: 'A7' }];
+  // texto fictício de 10 caracteres, cantado de 0 a 10s: A7 entra na metade
+  const linhas = [{ inicio: 0, fim: 10, texto: 'あいうえおかきくけこ' }];
+  const [l1, l2] = cifraEmTexto(montarCifra(acordes, linhas)).split('\n');
+  assert.equal(l1, 'D         A7');     // A7 na coluna 10 = 6º caractere (5 caracteres × 2 colunas)
+  assert.equal(l2, 'あいうえおかきくけこ');
+});
+
+test('remove alucinações em japonês e inglês', () => {
+  const r = limparLetra([
+    { inicio: 0, fim: 2, texto: 'ご視聴ありがとうございました' },
+    { inicio: 2, fim: 3, texto: ' Thank you.' },
+    { inicio: 3, fim: 5, texto: 'thank you for the music tonight' }, // frase normal com "thank you" fica
+    { inicio: 5, fim: 7, texto: 'あいうえおかきくけこ' },
+  ]);
+  assert.deepEqual(r.map((x) => x.texto), ['thank you for the music tonight', 'あいうえおかきくけこ']);
+});
