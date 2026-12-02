@@ -680,7 +680,7 @@
   import { codificarWav, paraBase64, escolherTrecho, normalizarVolume } from './lib/wav.js';
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
-    bemolParaTom, linhasInstrumentais, letraConfiavel, mapearAcordes, acordesEmOrdem,
+    bemolParaTom, linhasInstrumentais, letraConfiavel, mapearAcordes, acordesEmOrdem, pareceAlucinacao,
     temposEmOrdem, acordeNoTempo, trocasFrequentes,
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
@@ -811,19 +811,26 @@
 
   // Plano C: transcreve um trecho cantado e pergunta qual música tem essa letra (conferindo no banco de letras)
   async function reconhecerPelaLetra(blob) {
-    statusAudio('Não reconheci pelo som. Tentando pela letra…');
+    statusAudio('Não reconheci pelo som. Tentando pela letra e com IA…');
     const audio = await decodificar(blob);
     const T = Math.min(30, audio.duration);
     const ini = audio.duration > 40 ? Math.min(audio.duration - T, audio.duration * 0.3) : 0;
-    const t = await transcreverTrecho(audio, ini, ini + T, () => {});
-    const frases = limparLetra(t.segmentos).map((s) => s.texto);
+    // Frases cantadas (filtro leve: aqui basta reconhecer a música, não montar a cifra)
+    let frases = [];
+    try {
+      const t = await transcreverTrecho(audio, ini, ini + T, () => {});
+      frases = t.segmentos.map((s) => (s.texto || '').trim()).filter((f) => f && !pareceAlucinacao(f));
+    } catch {}
+    // Um trecho do próprio áudio, para a IA "ouvir" (20s, mono 16 kHz)
+    const fimClip = Math.min(audio.duration, ini + 20);
+    const clip = paraBase64(codificarWav(normalizarVolume(await reamostrar(audio, 16000, ini, fimClip)), 16000));
     const r = await fetch('/api/identificar-letra', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ frases }),
+      body: JSON.stringify({ frases, audio: clip }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.erro || 'Não reconheci pela letra.'), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(d.erro || 'Não reconheci pela letra.'), { status: r.status, detalhe: d.detalhe });
     return d;
   }
 
@@ -844,12 +851,17 @@
       } catch (e) {
         if (!(e.status === 404 || e.status === 422)) throw e;
         // Plano C: reconhecer pela letra cantada
-        d = await reconhecerPelaLetra(blob).catch(() => { throw e; });
+        try {
+          d = await reconhecerPelaLetra(blob);
+        } catch (e2) {
+          // Explica onde travou: pelo som e pela letra/IA
+          throw new Error(`Não reconheci pelo som nem pela letra/IA${e2.detalhe ? ` (${e2.detalhe})` : e2.message ? ` (${e2.message.replace(/\.$/, '')})` : ''}.`);
+        }
         pelaLetra = true;
       }
       if (pelaLetra && !d.confirmado) {
         // Palpite não confirmado: preenche os campos, mas deixa a pessoa conferir
-        statusAudio(`Pela letra, talvez seja: ${d.artista} — ${d.musica}. Confira o nome nos campos abaixo antes de gerar a cifra.`);
+        statusAudio(`Talvez seja: ${d.artista} — ${d.musica} (palpite ${d.fonte === 'gemini' ? 'do Gemini' : 'pela letra'}, não confirmado no banco de letras). Confira o nome nos campos abaixo antes de gerar a cifra.`);
         $('titulo-video').textContent = 'Talvez seja esta (confira):';
         $('artista').value = d.artista;
         $('musica').value = d.musica;
@@ -859,7 +871,7 @@
         return;
       }
       statusAudio(pelaLetra
-        ? `✓ Reconhecida pela letra: ${d.artista} — ${d.musica}. Se o nome estiver errado, corrija nos campos abaixo.`
+        ? `✓ Reconhecida ${d.fonte === 'gemini' ? 'com IA (Gemini)' : 'pela letra'}: ${d.artista} — ${d.musica}. Se o nome estiver errado, corrija nos campos abaixo.`
         : `✓ ${d.artista} — ${d.musica}. Se o nome estiver errado (ex.: um remix), corrija nos campos abaixo antes de gerar a cifra.`);
       $('titulo-video').textContent = 'Música reconhecida:';
       $('artista').value = d.artista;
