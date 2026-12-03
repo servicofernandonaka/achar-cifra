@@ -677,7 +677,7 @@
 </div>
 
 <script type="module">
-  import { codificarWav, paraBase64, escolherTrecho, normalizarVolume } from './lib/wav.js';
+  import { codificarWav, paraBase64, escolherTrecho, normalizarVolume, energiaPorSegundo, trechosMaisAltos, LIMITE_SILENCIO } from './lib/wav.js';
   import {
     agruparAcordes, montarCifra, transporBlocos, transporAcorde, nomeTom, limparLetra, prepararLinhas,
     bemolParaTom, linhasInstrumentais, letraConfiavel, mapearAcordes, acordesEmOrdem, pareceAlucinacao,
@@ -781,25 +781,31 @@
     return (await off.startRendering()).getChannelData(0);
   }
 
-  async function prepararAudio(blob, usarTudo, posicao = 0.3) {
-    const audio = await decodificar(blob);
-    const { inicio, fim } = usarTudo
-      ? { inicio: 0, fim: Math.min(audio.duration, 12) }
-      : escolherTrecho(audio.duration, 12, posicao);
-    return paraBase64(codificarWav(normalizarVolume(await reamostrar(audio, 16000, inicio, fim)), 16000));
-  }
-
-  async function reconhecer(blob, usarTudo, posicao) {
+  // Lê o áudio e escolhe os trechos de 12s com mais som (onde a música está tocando de verdade)
+  async function analisarParaReconhecer(blob, usarTudo) {
     let audio;
     try {
-      audio = await prepararAudio(blob, usarTudo, posicao);
+      audio = await decodificar(blob);
     } catch {
       throw new Error('Não consegui ler esse arquivo. Tente MP3, M4A ou WAV.');
     }
+    if (usarTudo || audio.duration <= 14) {
+      const fim = Math.min(audio.duration, 12);
+      const amostras = await reamostrar(audio, 8000, 0, fim);
+      const e = energiaPorSegundo(amostras, 8000);
+      const energia = e.length ? e.reduce((a, b) => a + b, 0) / e.length : 0;
+      return { audio, trechos: [{ inicio: 0, fim, energia }] };
+    }
+    const baixa = await reamostrar(audio, 8000, 0, audio.duration);
+    return { audio, trechos: trechosMaisAltos(energiaPorSegundo(baixa, 8000), 12, 2) };
+  }
+
+  async function reconhecer(audio, trecho) {
+    const wav = paraBase64(codificarWav(normalizarVolume(await reamostrar(audio, 16000, trecho.inicio, trecho.fim)), 16000));
     const r = await fetch('/api/identificar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ audio }),
+      body: JSON.stringify({ audio: wav }),
     });
     const d = await r.json().catch(() => ({ erro: 'Falha no reconhecimento.' }));
     if (!r.ok) throw Object.assign(new Error(d.erro || 'Algo deu errado.'), { status: r.status });
@@ -810,11 +816,11 @@
   const travarBotoes = (sim, exceto) => botoesAudio.forEach((id) => { if (id !== exceto) $(id).disabled = sim; });
 
   // Plano C: transcreve um trecho cantado e pergunta qual música tem essa letra (conferindo no banco de letras)
-  async function reconhecerPelaLetra(blob) {
+  async function reconhecerPelaLetra({ audio, trechos }) {
     statusAudio('Não reconheci pelo som. Tentando pela letra e com IA…');
-    const audio = await decodificar(blob);
     const T = Math.min(30, audio.duration);
-    const ini = audio.duration > 40 ? Math.min(audio.duration - T, audio.duration * 0.3) : 0;
+    // Começa no trecho com mais som (e cabe 30s dali em diante)
+    const ini = Math.max(0, Math.min(audio.duration - T, (trechos[0] && trechos[0].inicio) || 0));
     // Frases cantadas (filtro leve: aqui basta reconhecer a música, não montar a cifra)
     let frases = [];
     try {
@@ -838,21 +844,26 @@
     travarBotoes(true);
     try {
       statusAudio('Reconhecendo a música…');
+      const prep = await analisarParaReconhecer(blob, usarTudo);
+      // Gravação praticamente muda: não adianta mandar para reconhecer
+      if (!prep.trechos.length || prep.trechos[0].energia < LIMITE_SILENCIO) {
+        throw new Error('A gravação ficou praticamente em silêncio. O celular pode ter parado de gravar quando a tela apagou ou quando você trocou de app. Deixe o Achar Cifra aberto na tela durante toda a gravação e toque a música em outro aparelho (ou use “De outra aba” no computador).');
+      }
       let d, pelaLetra = false;
       try {
         try {
-          d = await reconhecer(blob, usarTudo, 0.3);
+          d = await reconhecer(prep.audio, prep.trechos[0]);
         } catch (e) {
-          // Não reconheceu (ou som ruim): tenta outro trecho da música
-          if (usarTudo || !(e.status === 404 || e.status === 422)) throw e;
+          // Não reconheceu (ou som ruim): tenta o segundo trecho com mais som
+          if (prep.trechos.length < 2 || !(e.status === 404 || e.status === 422)) throw e;
           statusAudio('Tentando outro trecho da música…');
-          d = await reconhecer(blob, false, 0.6);
+          d = await reconhecer(prep.audio, prep.trechos[1]);
         }
       } catch (e) {
         if (!(e.status === 404 || e.status === 422)) throw e;
         // Plano C: reconhecer pela letra cantada
         try {
-          d = await reconhecerPelaLetra(blob);
+          d = await reconhecerPelaLetra(prep);
         } catch (e2) {
           // Explica onde travou: pelo som e pela letra/IA
           throw new Error(`Não reconheci pelo som nem pela letra/IA${e2.detalhe ? ` (${e2.detalhe})` : e2.message ? ` (${e2.message.replace(/\.$/, '')})` : ''}.`);
@@ -881,12 +892,16 @@
       $('form-cifra').requestSubmit();
       $('confirmar').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
-      statusAudio(`${err.message} Digite artista e música abaixo para buscar a cifra e a letra.`, true);
+      const aviso = gravacaoNoFundo > 3
+        ? ` Atenção: o app ficou ${Math.round(gravacaoNoFundo)}s fora da tela durante a gravação; nesse tempo o celular pode não ter gravado.`
+        : '';
+      statusAudio(`${err.message}${aviso} Digite artista e música abaixo para buscar a cifra e a letra.`, true);
       $('titulo-video').textContent = 'Não reconheci a música. Digite:';
       $('resultado').innerHTML = '';
       $('confirmar').hidden = false;
     } finally {
       travarBotoes(false);
+      gravacaoNoFundo = 0;
     }
   }
 
@@ -914,8 +929,25 @@
     if (gravacao && gravacao.rec.state !== 'inactive') gravacao.rec.stop();
   }
 
+  let gravacaoNoFundo = 0; // segundos em que o app ficou fora da tela durante a última gravação
+
   function gravarStream(stream, botao, aviso) {
     const audio = new MediaStream(stream.getAudioTracks());
+    // Mantém a tela acesa: com a tela apagada o celular para de gravar
+    let trava = null;
+    const pedirTrava = () => navigator.wakeLock?.request('screen').then((w) => { trava = w; }).catch(() => {});
+    pedirTrava();
+    let saiuEm = null, fora = 0;
+    const visibilidade = () => {
+      if (document.visibilityState === 'hidden') saiuEm = Date.now();
+      else {
+        if (saiuEm) fora += (Date.now() - saiuEm) / 1000;
+        saiuEm = null;
+        pedirTrava();
+        if (fora > 3 && gravacao) statusAudio(`⚠️ O app ficou ${Math.round(fora)}s fora da tela: nesse tempo a gravação pode ter ficado muda. Deixe esta tela aberta até o fim.`, true);
+      }
+    };
+    document.addEventListener('visibilitychange', visibilidade);
     const rec = new MediaRecorder(audio);
     const partes = [];
     const rotulo = $(botao).innerHTML;
@@ -924,6 +956,10 @@
     rec.onstop = () => {
       clearInterval(gravacao.relogio);
       stream.getTracks().forEach((t) => t.stop());
+      document.removeEventListener('visibilitychange', visibilidade);
+      try { trava && trava.release(); } catch {}
+      if (saiuEm) fora += (Date.now() - saiuEm) / 1000;
+      gravacaoNoFundo = fora;
       $(botao).innerHTML = rotulo;
       $(botao).classList.remove('gravando');
       gravacao = null;
@@ -961,7 +997,7 @@
     } catch {
       return statusAudio('Sem acesso ao microfone. Libere a permissão no navegador.', true);
     }
-    gravarStream(stream, 'gravar-inteira', '🔴 Gravando… toque a música do começo ao fim, perto do celular, e depois toque em Parar.');
+    gravarStream(stream, 'gravar-inteira', '🔴 Gravando… toque a música em outro aparelho, perto do celular. Deixe esta tela aberta até o fim (não troque de app) e toque em Parar.');
   });
 
   // Gravar o áudio de outra aba só existe em navegadores de computador
