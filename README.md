@@ -17,6 +17,7 @@ e, se não existir, gera uma cifra com letra e tom.
 
 - `index.html`: a página
 - `api/youtube.js`: pega título do vídeo pelo oEmbed do YouTube (sem baixar o vídeo)
+- `api/spotify.js`: lê artista e música de um link do Spotify (título da página pública; sem chave)
 - `api/cifra.js`: monta o endereço no Cifra Club e testa se existe
 - `api/identificar.js`: manda um trecho de 12s (WAV mono 16 kHz, volume normalizado) para a AudD reconhecer a música
 - `api/identificar-letra.js`: plano C — com frases transcritas do trecho cantado, um modelo de linguagem (Groq, ou Gemini) dá um palpite da música, conferido contra a letra no LRCLIB

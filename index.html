@@ -479,12 +479,12 @@
   </header>
 
   <section class="cartao">
-    <div class="cab-cartao"><span class="num">1</span><span class="titulo-cartao">Pelo link do vídeo</span><span class="dica-cab">YouTube</span></div>
+    <div class="cab-cartao"><span class="num">1</span><span class="titulo-cartao">Pelo link da música</span><span class="dica-cab">YouTube · Spotify</span></div>
     <form id="form-youtube">
-      <label for="link" class="sr">Link do YouTube</label>
+      <label for="link" class="sr">Link do YouTube ou do Spotify</label>
       <div class="campo-link">
         <svg class="i"><use href="#i-link"/></svg>
-        <input id="link" type="url" placeholder="Cole aqui o link do vídeo" required>
+        <input id="link" type="url" placeholder="Cole o link do YouTube ou do Spotify" required>
       </div>
       <button type="submit"><svg class="i"><use href="#i-busca"/></svg> Achar a cifra</button>
     </form>
@@ -685,7 +685,7 @@
   } from './lib/cifra.js';
   import { reconhecerAcordes } from './lib/acordes.js';
   import { estimarDeslocamento, deslocarLinhas } from './lib/lrc.js';
-  import { acharLinkYoutube } from './lib/texto.js';
+  import { acharLinkYoutube, acharLinkSpotify } from './lib/texto.js';
   import { posicoesTeclado, simplificarAcorde, tomMaisFacil, nomeNota, ehPreta } from './lib/teclado.js';
   import { Metronomo } from './lib/metronomo.js';
   import { guardarAudio, lerAudio, apagarAudio, apagarTodosAudios } from './lib/audios.js';
@@ -709,12 +709,24 @@
     ocupado(form, true);
     $('resultado').innerHTML = '';
     try {
-      const d = await chamar('/api/youtube', { url: $('link').value.trim() });
-      $('titulo-video').textContent = `Vídeo: ${d.tituloVideo}. Confira se artista e música estão certos:`;
-      $('artista').value = d.artista;
-      $('musica').value = d.musica;
+      const link = $('link').value.trim();
+      const spotify = acharLinkSpotify(link);
+      let d;
+      if (spotify) {
+        // Link do Spotify: lê artista e música da página pública da música
+        d = await chamar('/api/spotify', { url: spotify, texto: textoCompartilhado });
+        $('titulo-video').textContent = 'Música do Spotify. Confira se artista e música estão certos:';
+      } else if (acharLinkYoutube(link)) {
+        d = await chamar('/api/youtube', { url: link });
+        $('titulo-video').textContent = `Vídeo: ${d.tituloVideo}. Confira se artista e música estão certos:`;
+      } else {
+        throw new Error('Cole um link do YouTube ou do Spotify.');
+      }
+      $('artista').value = d.artista || '';
+      $('musica').value = d.musica || '';
       $('confirmar').hidden = false;
-      if (veioCompartilhado) { veioCompartilhado = false; $('form-cifra').requestSubmit(); }
+      if (veioCompartilhado && d.artista && d.musica) { veioCompartilhado = false; $('form-cifra').requestSubmit(); }
+      else if (!d.artista) $('artista').focus();
     } catch (err) {
       $('confirmar').hidden = false;
       $('titulo-video').innerHTML = `<span class="erro">${err.message}</span> Digite artista e música:`;
@@ -2019,9 +2031,12 @@
   // ---------- Link compartilhado (ex.: YouTube → Compartilhar → Achar Cifra) ----------
 
   let veioCompartilhado = false;
+  let textoCompartilhado = '';
   {
     const q = new URLSearchParams(location.search);
-    const link = acharLinkYoutube(q.get('url'), q.get('texto'), q.get('titulo'));
+    textoCompartilhado = q.get('texto') || q.get('titulo') || '';
+    const link = acharLinkYoutube(q.get('url'), q.get('texto'), q.get('titulo'))
+      || acharLinkSpotify(q.get('url'), q.get('texto'), q.get('titulo'));
     if (q.has('url') || q.has('texto') || q.has('titulo')) history.replaceState(null, '', '/');
     if (link) {
       veioCompartilhado = true;

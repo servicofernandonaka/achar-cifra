@@ -61,3 +61,17 @@ test('acha o link do YouTube no texto compartilhado', () => {
   assert.equal(acharLinkYoutube('https://music.youtube.com/watch?v=abc).'), 'https://music.youtube.com/watch?v=abc');
   assert.equal(acharLinkYoutube('sem link aqui', null), null);
 });
+
+import { acharLinkSpotify, lerTituloSpotify, lerTextoSpotify } from '../lib/texto.js';
+
+test('Spotify: acha o link e lê artista e música (nomes fictícios)', () => {
+  assert.equal(acharLinkSpotify('Ouça isso https://open.spotify.com/track/4abcDEF123?si=xyz'), 'https://open.spotify.com/track/4abcDEF123?si=xyz');
+  assert.equal(acharLinkSpotify('https://open.spotify.com/intl-pt/track/9zz'), 'https://open.spotify.com/intl-pt/track/9zz');
+  assert.equal(acharLinkSpotify('https://spotify.link/AbC123'), 'https://spotify.link/AbC123');
+  assert.equal(acharLinkSpotify('https://open.spotify.com/playlist/123'), null);
+  assert.deepEqual(lerTituloSpotify('Canção do Barco - song and lyrics by Fulano, Beltrano | Spotify'), { musica: 'Canção do Barco', artista: 'Fulano' });
+  assert.deepEqual(lerTituloSpotify('Canção do Barco - música e letra de Fulano | Spotify'), { musica: 'Canção do Barco', artista: 'Fulano' });
+  assert.equal(lerTituloSpotify('Spotify – Web Player'), null);
+  assert.deepEqual(lerTextoSpotify('Canção do Barco · Fulano https://open.spotify.com/track/1'), { musica: 'Canção do Barco', artista: 'Fulano' });
+  assert.deepEqual(lerTextoSpotify('Ouça "Canção do Barco" de Fulano no Spotify'), { musica: 'Canção do Barco', artista: 'Fulano' });
+});
